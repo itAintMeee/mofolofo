@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120c1c">
+<title>Manu & Gayathri</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400;1,9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="#home" class="brand">M <span>&amp;</span> G</a>
+  <div class="links">
+    <a href="#numbers">Numbers</a><a href="#story">Story</a><a href="#rhythm">Rhythm</a>
+    <a href="#words">Words</a><a href="#calls">Calls</a><a href="#fun">Fun facts</a><a href="#chat" class="pill">The chat</a>
+  </div>
+</nav>
+
+<header id="home" class="hero">
+  <div class="bugs" aria-hidden="true"></div>
+  <p class="eyebrow">an archive of</p>
+  <h1>Manu <em>&amp;</em> Gayathri</h1>
+  <p class="lede"><b id="h-total">0</b> messages. <b id="h-days">0</b> days. One very long, very loving “fuck u”.</p>
+  <div class="hero-stats">
+    <div><span id="h-since"></span><small>first “Yoooo”</small></div>
+    <div><span id="h-together">0</span><small>days official</small></div>
+    <div><span id="h-perday">0</span><small>messages a day</small></div>
+  </div>
+  <div class="cta"><a href="#story" class="btn">Read our story</a><a href="#chat" class="btn ghost">Open the whole chat →</a></div>
+</header>
+
+<main>
+<section id="numbers">
+  <h2>The numbers <small>everything, counted</small></h2>
+  <div class="grid stats" id="bigstats"></div>
+  <h3>Head to head</h3>
+  <div class="legend"><span class="dot m"></span>Manu <span class="dot g"></span>Gayathri</div>
+  <div id="h2h" class="h2h"></div>
+</section>
+
+<section id="story">
+  <h2>Our story <small>the milestones, pulled from the chat itself</small></h2>
+  <div id="timeline" class="timeline"></div>
+</section>
+
+<section id="ba">
+  <h2>Before vs after <small>Sep 4, 2026 — “will u be my bf????”</small></h2>
+  <div id="beforeafter" class="grid ba"></div>
+</section>
+
+<section id="rhythm">
+  <h2>Our rhythm <small>when we talk</small></h2>
+  <div class="card"><h4>Messages every day</h4><div id="dailychart" class="chart wide"></div><p class="swipe">← swipe the chart →</p><p class="note" id="daily-note"></p></div>
+  <div class="card"><h4>Every single day, as a calendar</h4><div id="calendar" class="calendar"></div></div>
+  <div class="two">
+    <div class="card"><h4>Day × hour</h4><div id="heat" class="chart wide heatwrap"></div><p class="swipe">← swipe the chart →</p><p class="note" id="heat-note"></p></div>
+    <div class="card"><h4>Who’s awake when</h4><div id="hourchart" class="chart"></div><p class="note" id="night-note"></p></div>
+  </div>
+  <div class="card"><h4>Month by month</h4><div id="monthchart" class="chart wide"></div><p class="swipe">← swipe the chart →</p></div>
+</section>
+
+<section id="words">
+  <h2>The dictionary of us <small>signature phrases, scientifically counted</small></h2>
+  <div id="phrases" class="phrases"></div>
+  <div class="two">
+    <div class="card"><h4>Manu’s favourite words</h4><div id="words-m" class="cloud"></div></div>
+    <div class="card"><h4>Gayathri’s favourite words</h4><div id="words-g" class="cloud"></div></div>
+  </div>
+  <div class="two">
+    <div class="card"><h4>Emoji leaderboard</h4><div id="emoji" class="emoji"></div></div>
+    <div class="card"><h4>Manglish corner 🌴</h4><div id="manglish"></div><p class="note">Malayalam words that sneak in between the English.</p></div>
+  </div>
+</section>
+
+<section id="calls">
+  <h2>On the phone <small>voices, not just texts</small></h2>
+  <div id="callstats" class="grid stats"></div>
+  <div class="two">
+    <div class="card"><h4>Call hours per month</h4><div id="callchart" class="chart wide"></div><p class="swipe">← swipe the chart →</p></div>
+    <div class="card"><h4>Longest calls</h4><div id="longcalls" class="list"></div></div>
+  </div>
+</section>
+
+<section id="fun">
+  <h2>Fun facts <small>the weird and wonderful</small></h2>
+  <div id="facts" class="grid facts"></div>
+  <h3>The letters <small>the longest messages ever sent</small></h3>
+  <div id="essays" class="essays"></div>
+  <div class="memory card">
+    <h4>Random memory</h4>
+    <div id="memory"></div>
+    <div class="row"><button id="mem-btn" class="btn">Give me another 🎲</button><button id="mem-open" class="btn ghost">Read it in the chat →</button></div>
+  </div>
+</section>
+
+<section id="chat">
+  <h2>The whole chat <small>every message, from the very first “Yoooo”</small></h2>
+  <div class="chatwrap">
+    <div class="chatbar">
+      <div class="who"><span class="av g">G</span><div><b>Gayathri</b><small id="chat-date">—</small></div></div>
+      <div class="tools">
+        <form id="search-form"><input id="search" type="search" placeholder="Search messages…" autocomplete="off"><span id="search-count"></span>
+          <button type="button" id="s-prev" title="Previous match">↑</button><button type="button" id="s-next" title="Next match">↓</button></form>
+        <input id="jumpdate" type="date" title="Jump to a date">
+        <button id="go-start" title="Jump to the very first message">⇤ Start</button>
+        <button id="go-end" title="Jump to the latest message">End ⇥</button>
+      </div>
+    </div>
+    <div class="chatbody">
+      <div id="scroller" class="scroller"><div id="top-sent" class="sent"></div><div id="blocks"></div><div id="bot-sent" class="sent"></div></div>
+      <div class="scrub"><input id="scrub" type="range" min="0" max="100" value="0" aria-label="Scroll through time"><div id="scrub-label"></div></div>
+    </div>
+    <div id="search-results" class="results" hidden></div>
+  </div>
+</section>
+</main>
+<footer>made with way too many “mofo”s · <span id="foot"></span></footer>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -46,18 +46,14 @@ for m in raw:
         o['k'] = 1
         o['x'] = [sh.get('link', ''), fx(sh.get('share_text', ''))[:220], fx(sh.get('original_content_owner') or '')]
         if c in SYS_ATTACH: o['c'] = ''
-    elif 'photos' in m: o['k'] = 2; o['x'] = len(m['photos'])
-    elif 'audio_files' in m:
-        # instagram sometimes stores short video clips as "audio"
-        o['k'] = 3; o['x'] = len(m['audio_files'])
-    elif 'videos' in m: o['k'] = 4; o['x'] = len(m['videos'])
-    elif 'gifs' in m: o['k'] = 6; o['x'] = len(m['gifs'])
+    elif any(key in m for key in ('photos', 'audio_files', 'videos', 'gifs')) or c.startswith('Sent a doodle'):
+        continue   # photos, voice notes, videos, gifs and doodles are left out of the site entirely
     elif c.startswith('You changed the theme') or c.startswith('Gayathri changed the theme'):
         o['k'] = 8
     elif not c:
         continue
     if c in SYS_ATTACH and o['k'] == 0:
-        o['k'] = 7; o['c'] = ''
+        continue   # bare attachments (usually media) are left out too
     if 'reactions' in m:
         o['r'] = [[fx(r['reaction']) or '❤', SID.get(r['actor'], 0)] for r in m['reactions']]
     msgs.append(o)
@@ -241,9 +237,6 @@ for o in done: cm[dt(o).strftime('%Y-%m')] += o['x'][0] / 3600
 S['callMonthly'] = [[k, round(v, 1)] for k, v in cm.items()]
 S['media'] = {
     'reels': [sum(1 for o in msgs if o['k'] == 1 and o['s'] == k) for k in (0, 1)],
-    'voice': [sum(1 for o in msgs if o['k'] == 3 and o['s'] == k) for k in (0, 1)],
-    'photos': [sum(1 for o in msgs if o['k'] == 2 and o['s'] == k) for k in (0, 1)],
-    'videos': [sum(1 for o in msgs if o['k'] == 4 and o['s'] == k) for k in (0, 1)],
 }
 own = collections.Counter(o['x'][2] for o in msgs if o['k'] == 1 and o['x'][2])
 S['memeAccounts'] = own.most_common(8)
@@ -401,6 +394,127 @@ for k in mon:
     sc.sort(reverse=True)
     S['wordOfMonth'].append([k, [[w, n] for _, w, n in sc[:5]]])
 
+# ================= INSIDE JOKES & FUN ANALYSIS =================
+def hits_re(pat, flags=re.I):
+    r = re.compile(pat, flags); out = []
+    for i, o in enumerate(msgs):
+        if o['k'] == 0 and o['c'] and r.search(o['c']): out.append(i)
+    return out
+
+# catchphrases: [emoji, label, pattern, blurb] -> counts per person, first + a few examples
+JOKES = [
+    ('🤧', '“cough cough”', r'\bcough\s*cough', 'Manu’s way of saying “I’m talking about you” without saying it.'),
+    ('🐊', '“denial is a river in Egypt”', r'denial is a river', 'Gayathri’s go-to when someone won’t admit something.'),
+    ('🕵️', '“who lied to u”', r'\bwho lied to (u|you)', 'The official response to any compliment one of you gives yourself.'),
+    ('🏆', '“u da real ___”', r'\bu da real\b', 'You’re not a donkey. U da REAL donkey.'),
+    ('💔', '“tryna get rid of me”', r'get rid of me|want me gone', 'Said every single time someone suggests sleeping, eating or studying.'),
+    ('😞', '“u hate me”', r'\bu (jus |just )?hate me\b|\byou hate me\b', 'Answer is always “I don’t 🥺”.'),
+    ('🤨', '“tf is that supposed to mean”', r'(is )?that supposed to mean', 'The eyebrow raise, in text form.'),
+    ('😏', '“sucks to be u”', r'sucks to be (u|you)', 'Sympathy levels: zero.'),
+    ('💯', '“fs fs”', r'\bfs fs\b', 'For sure. For sure.'),
+    ('🫡', '“trust”', r'^\s*trust+\s*$|\btrust+ me\b', 'Said right before something that should absolutely not be trusted.'),
+    ('🙏', '“istg”', r'\bistg\b', 'I swear to god. Many, many times.'),
+    ('🫏', 'donkey', r'\bdonkey', 'A term of endearment, apparently.'),
+]
+S['jokes'] = []
+for e, l, pat, blurb in JOKES:
+    h = hits_re(pat)
+    if not h: continue
+    per = [sum(1 for i in h if msgs[i]['s'] == k) for k in (0, 1)]
+    step = max(1, len(h) // 6)
+    S['jokes'].append([e, l, blurb, per, h[0], h[::step][:6]])
+
+# "u da real ___" fill-ins
+uda = collections.Counter()
+for o in text_msgs:
+    for mm in re.finditer(r"\bu da (real|dummest|biggest|most) (\w+)", o['c'], re.I):
+        uda[(mm.group(1).lower() + ' ' + squash(mm.group(2))) if mm.group(1).lower() != 'real' else squash(mm.group(2))] += 1
+S['udaReal'] = uda.most_common(14)
+
+# the theme wars and the nickname war
+S['themes'] = []
+for i, o in enumerate(msgs):
+    mm = re.match(r'(?:You|gayuchii) changed the theme to (.+)$', o['c'])
+    if mm: S['themes'].append([i, o['s'], mm.group(1).strip()])
+S['nicks'] = []
+for i, o in enumerate(msgs):
+    mm = re.match(r'(?:You|gayuchii) set (your|their own|her|his) nickname to (.+?)\.?$', o['c'])
+    if mm:
+        target = o['s'] if mm.group(1) in ('their own',) else (0 if o['c'].startswith('gayuchii set your') else (1 - o['s']))
+        if o['c'].startswith('You set your'): target = 0
+        S['nicks'].append([i, o['s'], target, mm.group(2).strip()])
+
+# laughs
+laughs = [[0, 0], [0, 0]]; best_laugh = [0, 0, 0]
+LAUGH = re.compile(r'(?i)\b(?:a?h+a+){3,}h*\b|\blo+l+\b|\blma+o+\b|😂|🤣')
+for i, o in enumerate(msgs):
+    if o['k'] != 0 or not o['c']: continue
+    ms = LAUGH.findall(o['c'])
+    if ms:
+        laughs[o['s']][0] += len(ms)
+        for mm in re.finditer(r'(?i)\b(?:a?h+a+){3,}h*\b', o['c']):
+            laughs[o['s']][1] += 1
+            if len(mm.group(0)) > best_laugh[0]: best_laugh = [len(mm.group(0)), i, o['s']]
+S['laughs'] = {'total': [l[0] for l in laughs], 'ahaha': [l[1] for l in laughs], 'longest': best_laugh}
+
+# goodnight lies: said goodnight, then kept texting for 15+ more messages within the hour
+GN = re.compile(r'\bgood\s*ni+g+h?t+|\bgn+\b|\bnight night\b|\bgoing to sleep\b|\bgonna sleep\b|\bgo(ing)? sleep\b', re.I)
+gn_total = [0, 0]; gn_lies = [0, 0]; worst = [0, 0, 0]
+last_gn = -10**9
+for i, o in enumerate(msgs):
+    if o['k'] == 0 and o['c'] and GN.search(o['c']) and o['t'] - last_gn > 1800:
+        last_gn = o['t']; gn_total[o['s']] += 1
+        n_after = 0; j = i + 1
+        while j < N and msgs[j]['t'] - o['t'] < 3600:
+            if msgs[j]['s'] == o['s']: n_after += 1
+            j += 1
+        if n_after >= 15:
+            gn_lies[o['s']] += 1
+            if n_after > worst[0]: worst = [n_after, i, o['s']]
+S['gnLies'] = {'total': gn_total, 'lies': gn_lies, 'worst': worst}
+
+# "brb" / "be back in a sec": how long did it really take?
+BRB = re.compile(r'\bbrb+\b|\bbe back in a (sec|min)|\bbe right back\b|\bgimme a (sec|min)\b|\bone (sec|min)\b|\b1 (sec|min)\b', re.I)
+brb = [[], []]
+for i, o in enumerate(msgs):
+    if o['k'] == 0 and o['c'] and BRB.search(o['c']):
+        j = i + 1
+        while j < N and msgs[j]['s'] != o['s']: j += 1
+        if j < N and msgs[j]['t'] - o['t'] < 6 * 3600: brb[o['s']].append(msgs[j]['t'] - o['t'])
+S['brb'] = [[len(b), round(statistics.median(b) / 60, 1) if b else 0, round(max(b) / 60) if b else 0] for b in brb]
+
+# mood ring: sweet vs salty words per day
+SWEET = re.compile(r'\blo+v+e*\s*(u+|you+)|\bily\b|\bmi+s+\s*(u+|you+)|\bcu+te+\b|\bpre+t+y+\b|\bbab(y+|e+)\b|\bpookie|❤|🥰|😍|😘|💕|💖|💗|🫶|🥹|\bkis+(es)?\b|\bhu+g+s?\b', re.I)
+SALTY = re.compile(r'\bha+te+\s*(u+|you+)|\bfuck off\b|\bstfu\b|\bannoying\b|\bmad\b|\bangry\b|\bupset\b|\bs+o+r+y+\b|\bsry+\b|😞|😔|💔|😢|🙁|😤|😑|🙄', re.I)
+md = collections.OrderedDict()
+for o in text_msgs:
+    k = dt(o).date().isoformat(); v = md.setdefault(k, [0, 0, 0])
+    v[0] += len(SWEET.findall(o['c'])); v[1] += len(SALTY.findall(o['c'])); v[2] += 1
+S['moodDaily'] = [[k] + v for k, v in md.items()]
+mm_ = collections.OrderedDict()
+for k, v in md.items():
+    m_ = mm_.setdefault(k[:7], [0, 0, 0]); m_[0] += v[0]; m_[1] += v[1]; m_[2] += v[2]
+S['moodMonthly'] = [[k] + v for k, v in mm_.items()]
+big = [(k, v) for k, v in md.items() if v[2] >= 150]
+S['sweetDays'] = [[k, v[0], v[2]] for k, v in sorted(big, key=lambda kv: -kv[1][0] / kv[1][2])[:4]]
+S['saltyDays'] = [[k, v[1], v[2]] for k, v in sorted(big, key=lambda kv: -kv[1][1] / kv[1][2])[:4]]
+
+# one-word replies ("dry texting") and the k/ok count
+dry = [[0, 0], [0, 0]]
+for o in text_msgs:
+    dry[o['s']][1] += 1
+    if re.fullmatch(r'\s*(k+|ok+|okay+|oki+e*|hm+|mhm+|mm+h?m*|ye+|yea+h*|ya+|sure|cool|nice|fine|alr|aight)\s*[.!]?\s*', o['c'], re.I): dry[o['s']][0] += 1
+S['dry'] = [round(100 * d[0] / max(1, d[1]), 1) for d in dry]
+
+# the hour of the most "love u"s, and hour personalities
+lh = [[0] * 24, [0] * 24]
+LOVE = re.compile(r'\b(lo+v+e*|lu+b+)\s*(u+|you+|ya+)\b|\bily+\b', re.I)
+for o in text_msgs:
+    if LOVE.search(o['c']): lh[o['s']][dt(o).hour] += 1
+S['loveHours'] = lh
+
+# question pairs for the "who would say it" & "finish the phrase" games are built client side
+
 # ---------- milestones ----------
 def fk(k, who=None):
     for i, o in enumerate(msgs):
@@ -415,7 +529,6 @@ M = [
     ['🧸', 'First “pookie”', first_re(r'pookie'), 'The pet names arrive early.'],
     ['😤', 'First “mofo”', first_re(r'\bmo+fo+\b'), 'A term of endearment is born.'],
     ['📞', 'First real call', fk(5), 'Voices, finally.'],
-    ['🎙️', 'First voice note', fk(3), 'Followed by ' + str(sum(S['media']['voice']) - 1) + ' more.'],
     ['🎥', 'First video call', fvid(), 'Face to face (sort of).'],
     ['💌', 'The confession', idx_at('2026-06-18 17:08:41'), '“So like I still pretty much like you…” — “Aight the thinggg iss i like u tooooo”'],
     ['💯', 'Message #50,000', nth(50000), 'Halfway to six figures.'],

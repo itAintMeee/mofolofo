@@ -13,7 +13,7 @@
 <nav class="top">
   <a href="#home" class="brand">M <span>&amp;</span> G</a>
   <div class="links" id="navlinks">
-    <a href="#numbers">Numbers</a><a href="#story">Story</a><a href="#rhythm">Rhythm</a><a href="#words">Words</a><a href="#texting">Texting</a><a href="#calls">Calls</a><a href="#play">Play</a><a href="#fun">Fun facts</a>
+    <a href="#numbers">Numbers</a><a href="#story">Story</a><a href="#rhythm">Rhythm</a><a href="#words">Words</a><a href="#texting">Texting</a><a href="#calls">Calls</a><a href="#jokes">Inside jokes</a><a href="#play">Play</a><a href="#fun">Fun facts</a>
   </div>
   <a href="#chat" class="pill">The chat</a>
 </nav>
@@ -28,7 +28,7 @@
     <div><span id="h-together">0</span><small>days official</small></div>
     <div><span id="h-perday">0</span><small>messages a day</small></div>
   </div>
-  <div class="cta"><a href="#story" class="btn">Read our story</a><a href="#chat" class="btn ghost">Open the whole chat →</a></div>
+  <div class="cta"><button class="btn gold" data-wrapped>▶ Play our Wrapped</button><a href="#story" class="btn">Read our story</a><a href="#chat" class="btn ghost">Open the whole chat →</a></div>
 </header>
 
 <main>
@@ -104,11 +104,46 @@
   </div>
 </section>
 
+<section id="jokes">
+  <h2>Inside jokes <small>the bits nobody else would get, counted anyway</small></h2>
+  <div id="jokegrid" class="grid jokes"></div>
+  <div class="card"><h4>“U da real ___” <span class="sub">every way you’ve been crowned the real one</span></h4><div id="udareal" class="uda"></div></div>
+  <div class="two">
+    <div class="card"><h4>The theme wars 🎨</h4><div id="themes"></div></div>
+    <div class="card"><h4>The great nickname war 🏷️</h4><div id="nicks" class="nicks"></div></div>
+  </div>
+  <div class="card"><h4>Mood ring 💗 vs 🧂</h4><div id="mood" class="mood"></div><p class="note" id="mood-note"></p></div>
+  <div class="two">
+    <div class="card"><h4>Sweetest days 🍯</h4><div id="sweetdays" class="list"></div><p class="note">Most love-u’s, miss-u’s, cute’s and ❤️s per message (busy days only).</p></div>
+    <div class="card"><h4>Saltiest days 🧂</h4><div id="saltydays" class="list"></div><p class="note">Most sorries, 😞s, “hate u”s and “fuck off”s per message. Survived every one.</p></div>
+  </div>
+  <div id="morefacts" class="grid facts"></div>
+</section>
+
 <section id="play">
   <h2>Play <small>games made out of our own messages</small></h2>
   <div class="card quiz">
     <h4>Who said it?</h4>
     <div id="quiz"></div>
+  </div>
+  <div class="card wrapcard">
+    <div><h4>Our Wrapped 🎁</h4><p class="note" style="margin:0">The whole chat as a story, one slide at a time.</p></div>
+    <button class="btn gold" data-wrapped>▶ Play it</button>
+  </div>
+  <div class="two">
+    <div class="card quiz"><h4>Guess the month 📅</h4><div id="gm"></div></div>
+    <div class="card quiz"><h4>Higher or lower? 📈</h4><div id="hl"></div></div>
+  </div>
+  <div class="card quiz">
+    <h4>Real or bot? 🤖</h4>
+    <p class="note" style="margin:0 0 8px">A robot read every message and learned to text like you two. Some of these are real. Some are the robot. Can you tell?</p>
+    <div id="rob"></div>
+  </div>
+  <div class="card">
+    <h4>Text like… 🦜</h4>
+    <p class="note" style="margin:0 0 12px">Brand new messages, generated from the way each of you actually texts.</p>
+    <div class="row" style="margin-top:0"><button class="btn" id="tl-m" style="background:var(--m)">Make Manu say something</button><button class="btn" id="tl-g">Make Gayathri say something</button><button class="btn ghost" id="tl-c">Make them argue</button></div>
+    <div id="tl-out" class="tlout"></div>
   </div>
   <div class="card">
     <h4>Word explorer 🔎</h4>
@@ -157,6 +192,7 @@
   </div>
 </section>
 </main>
+<div id="wrapped" class="wrapped" hidden><div class="bars"></div><button class="x" aria-label="Close">✕</button><div class="slide"></div><div class="hint">tap → next · ← back</div></div>
 <footer>made with way too many “mofo”s · <span id="foot"></span></footer>
 <script src="data.js"></script>
 <script src="app.js"></script>

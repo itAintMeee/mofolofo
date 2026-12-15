@@ -14,8 +14,6 @@ const fnum = n => Math.round(n).toLocaleString('en-US');
 const fdur = s => s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : Math.max(1, Math.round(s / 60)) + 'm';
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const iso2t = s => new Date(s + 'T12:00:00').getTime() / 1000;
-// media files are not part of the site: the data only says how many a message had
-const mediaCount = x => Math.max(1, Array.isArray(x) ? x.length : +x || 0);
 
 const dayFirst = new Map();
 for (let i = 0; i < N; i++) { const k = dkey(T[i]); if (!dayFirst.has(k)) dayFirst.set(k, i); }
@@ -47,7 +45,6 @@ const big = [
   [S.activeDays + ' / ' + S.spanDays, 'days we talked', `${S.streak}-day unbroken streak`],
   [fnum(N / S.activeDays), 'messages per day', `peak: ${fnum(S.busiest[1])} on ${fdate(iso2t(S.busiest[0]), { day: 'numeric', month: 'short' })}`],
   [S.calls.hours + 'h', 'on calls', `${S.calls.count} calls · ${S.calls.video} on video`],
-  [fnum(sum(S.media.voice)), 'voice notes', `Gayathri sent ${Math.round(100 * S.media.voice[1] / sum(S.media.voice))}% of them`],
   [fnum(sum(S.media.reels)), 'reels & memes shared', 'the true love language'],
   [fnum(sum(S.emojiTotal)), 'emojis', `${fnum(sum(S.emoji[0].concat(S.emoji[1]).filter(e => e[0] === '😭').map(e => e[1])))} of them are 😭`],
   [fnum(sum(laughs)), 'laughs', 'AHAHAHA / lmao / lol / 😂'],
@@ -62,7 +59,7 @@ const h2h = [
   ['Median reply time', S.replyMedian, v => v + 's', 'lower = faster'],
   ['Replies within 10 seconds', S.replyFast, v => v + '%'],
   ['Messages per turn', S.burst, v => v.toFixed(2), 'the double-texter index'],
-  ['Voice notes', S.media.voice], ['Reels & memes sent', S.media.reels], ['Photos', S.media.photos],
+  ['Reels & memes sent', S.media.reels],
   ['Emojis', S.emojiTotal], ['😭', ph('😭')], ['Laughs', laughs], ['“love u”', ph('love u')],
   ['“sorry”', ph('sorry')], ['Messages after midnight (12–5am)', S.night], ['Edited messages', S.editedCount, null, 'the perfectionist'],
 ];
@@ -74,12 +71,7 @@ $('#h2h').innerHTML = h2h.map(([l, v, f, note]) => {
 
 // ---------- timeline ----------
 const TL = S.milestones.map(m => m.slice());
-{ // the day with the most voice notes gets its own milestone
-  const vd = new Map(); for (let i = 0; i < N; i++) if (R[i][3] === 3) { const k = dkey(T[i]); vd.set(k, (vd.get(k) || 0) + 1); }
-  const [day, n] = [...vd.entries()].sort((a, b) => b[1] - a[1])[0];
-  TL.push(['🎙️', 'The voice note marathon', dayFirst.get(day) + R.slice(dayFirst.get(day)).findIndex(r => r[3] === 3), `${n} voice notes in a single day — the most ever. Typing was clearly too slow.`]);
-  TL.sort((a, b) => a[2] - b[2]);
-}
+TL.sort((a, b) => a[2] - b[2]);
 $('#timeline').innerHTML = TL.map(([ic, title, i, desc]) => {
   return `<div class="ms ${/Official|love u”|confession/.test(title) ? 'big' : ''}" data-i="${i}"><div class="ic">${ic}</div><span class="go">read it →</span>
    <span class="d">${fdate(T[i])} · ${ftime(T[i])}</span><b>${title}</b><p>${esc(desc)}</p></div>`; }).join('');
@@ -226,7 +218,6 @@ const facts = [
   ['✏️', `${fnum(S.editedCount[0])} edits vs ${S.editedCount[1]}`, `Manu edits his messages. Gayathri sends them as-is and lives with it.`],
   ['⚡', `${S.replyMedian[0]}s vs ${S.replyMedian[1]}s`, `Median reply time. ${Math.round(S.replyFast[0])}% of Manu’s replies land within 10 seconds.`],
   ['🎬', `${fnum(sum(S.media.reels))} reels`, `Top meme sources: ${S.memeAccounts.slice(0, 4).map(a => '@' + a[0]).join(', ')}.`],
-  ['🎙️', `${S.media.voice[1]} vs ${S.media.voice[0]} voice notes`, `Gayathri would rather say it out loud.`],
   ['👋', `Gayathri starts ${Math.round(100 * S.starters[1] / sum(S.starters))}% of conversations`, `After 3+ hours of quiet, she’s usually the one who texts first.`],
   ['🌙', `${fnum(sum(S.night))} after-midnight messages`, `Between 12am and 5am. Split almost exactly 50/50.`],
   ['📅', `${fdate(iso2t(S.quietest[0]), { day: 'numeric', month: 'long' })}`, `The quietest day that still had a message: just ${S.quietest[1]}.`, dayFirst.get(S.quietest[0])],
@@ -387,13 +378,199 @@ otd();
   $('#awards').innerHTML = [
     A('🦉', 'Night Owl', S.night, null, false, 'msgs 12–5am'), A('⚡', 'Speed Demon', S.replyMedian, v => v + 's', true, 'median reply'),
     A('📣', 'Double Texter', S.burst, v => v.toFixed(2), false, 'msgs per turn'), A('👋', 'Conversation Starter', S.starters),
-    A('🎬', 'Meme Supplier', S.media.reels, null, false, 'reels'), A('🎙️', 'Voice of the Relationship', S.media.voice, null, false, 'voice notes'),
+    A('🎬', 'Meme Supplier', S.media.reels, null, false, 'reels'),
     A('😭', 'Most Dramatic', ph('😭'), null, false, 'crying emojis'), A('🔊', 'CAPS LOCK CHAMPION', S.capsPct, v => v + '%'),
     A('🙇', 'Professional Apologiser', af('sorry'), null, false, 'sorries'), A('❓', 'Most Curious', S.questions, null, false, 'question marks'),
     A('📝', 'The Essayist', S.avgLen, v => v.toFixed(1), false, 'words / message'), A('✏️', 'The Perfectionist', S.editedCount, null, false, 'edits'),
     A('🌙', 'Gets the Last Word', S.firstLast[1], null, false, 'nights'), A('😍', 'Biggest Flirt', af('cute / pretty'), null, false, 'cute / pretty'),
     A('🥺', 'Misses the Most', af('miss u'), null, false, '“miss u”s'), A('❤️', 'Says “love u” More', af('love u')),
   ].join(''); }
+
+// ================= INSIDE JOKES =================
+const shortD = t => fdate(t, { day: 'numeric', month: 'short' });
+const split2 = (v) => { const t = v[0] + v[1] || 1; return `<div class="bar"><div class="bm" style="width:${100 * v[0] / t}%"></div><div class="bg" style="width:${100 * v[1] / t}%"></div></div>`; };
+{ const J = S.jokes, pos = J.map(() => 0);
+  $('#jokegrid').innerHTML = J.map(([e, l, blurb, v, first], j) => {
+    const w = v[0] === v[1] ? -1 : v[0] > v[1] ? 0 : 1;
+    return `<div class="joke" data-j="${j}"><div class="top"><span class="e">${e}</span><b>${fnum(sum(v))}×</b></div><span class="l">${esc(l)}</span>
+      <p>${esc(blurb)}</p>${split2(v)}<div class="who"><span style="color:var(--m)">Manu ${v[0]}</span><span style="color:var(--g)">Gayathri ${v[1]}</span></div>
+      <div class="acts"><a data-a="first">first time · ${shortD(T[first])} →</a><a data-a="next">another one 🎲</a></div></div>`; }).join('');
+  $('#jokegrid').addEventListener('click', e => { const a = e.target.closest('a[data-a]'); if (!a) return; const j = +a.closest('.joke').dataset.j;
+    if (a.dataset.a === 'first') return openChat(J[j][4]);
+    const ex = J[j][5]; openChat(ex[pos[j]++ % ex.length]); });
+  const U = S.udaReal, mx = U[0][1];
+  $('#udareal').innerHTML = U.map(([w, n]) => `<button data-w="u da real ${esc(w)}" style="font-size:${13 + 10 * n / mx}px">u da real <b>${esc(w)}</b><small>${n}</small></button>`).join('');
+  $('#udareal').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (b) explore(b.dataset.w, true); });
+}
+// theme wars
+{ const TH = S.themes, days = new Map();
+  TH.forEach(t => { const k = dkey(T[t[0]]); if (!days.has(k)) days.set(k, []); days.get(k).push(t); });
+  const by = [0, 0]; TH.forEach(t => by[t[1]]++);
+  const fav = Object.entries(TH.reduce((a, t) => (a[t[2]] = (a[t[2]] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]);
+  const [bd, bl] = [...days.entries()].sort((a, b) => b[1].length - a[1].length)[0];
+  $('#themes').innerHTML = `<p class="lead"><b>${TH.length}</b> chat theme changes across <b>${days.size}</b> separate battles. Gayathri fired ${by[1]} shots, Manu ${by[0]}.
+    The worst one was ${fdate(iso2t(bd), { day: 'numeric', month: 'long' })}: <b>${bl.length} changes</b>, ${fdur(T[bl[bl.length - 1][0]] - T[bl[0][0]])} of chaos. Most fought-over theme: <b>${esc(fav[0][0])}</b> (${fav[0][1]}×).</p>` +
+    [...days.entries()].map(([d, l]) => `<div class="battle" data-i="${l[0][0]}"><div class="bd">${fdate(iso2t(d), { day: 'numeric', month: 'short' })}<small>${l.length} changes</small></div>
+      <div class="th">${l.map(t => `<span style="--c:${COL[t[1]]}">${esc(t[2])}</span>`).join('')}</div></div>`).join('') +
+    `<p class="note">Blue = Manu changed it, pink = Gayathri. Tap a battle to read it.</p>`;
+  $('#themes').addEventListener('click', e => { const b = e.target.closest('.battle'); if (b) openChat(+b.dataset.i); });
+}
+// nickname war
+{ const NK = S.nicks;
+  if (NK.length) {
+    const fin = [NK.filter(n => n[2] === 0).pop(), NK.filter(n => n[2] === 1).pop()];
+    $('#nicks').innerHTML = `<p class="lead">On ${fdate(T[NK[0][0]], { day: 'numeric', month: 'long' })}, ${NK.length} nicknames were handed out in ${fdur(T[NK[NK.length - 1][0]] - T[NK[0][0]])}. Final result: Manu is <b>${esc(fin[0] ? fin[0][3] : '—')}</b>${fin[1] ? `, Gayathri is <b>${esc(fin[1][3])}</b>` : ''}.</p>` +
+      NK.map(([i, by, to, name]) => `<div class="nk" data-i="${i}"><span class="by" style="color:${COL[by]}">${NAMES[by]}</span><span class="ar">${by === to ? 'renamed their own' : 'renamed ' + NAMES[to]}</span><b>${esc(name)}</b></div>`).join('');
+    $('#nicks').addEventListener('click', e => { const n = e.target.closest('.nk'); if (n) openChat(+n.dataset.i); });
+  }
+}
+// mood ring
+{ const MM = S.moodMonthly;
+  const rate = MM.map(([m, sw, sa, n]) => [m, 1000 * sw / n, 1000 * sa / n]); const mx = Math.max(...rate.flatMap(r => [r[1], r[2]]));
+  $('#mood').innerHTML = rate.map(([m, sw, sa]) => `<div class="mr"><span class="ml">${fdate(iso2t(m + '-15'), { month: 'short' })}</span>
+    <div class="mb"><div class="sw" style="width:${88 * sw / mx}%"><i>${sw.toFixed(1)}</i></div><div class="sa" style="width:${88 * sa / mx}%"><i>${sa.toFixed(1)}</i></div></div>
+    <span class="mi">${sw > sa ? '💗' : sw > sa * .7 ? '💞' : '🧂'}</span></div>`).join('');
+  const first = rate[0], last = rate[rate.length - 1];
+  $('#mood-note').textContent = `Sweet (pink) and salty (gold) words per 1,000 messages. In ${fdate(iso2t(first[0] + '-15'), { month: 'long' })} it was ${(first[2] / first[1]).toFixed(1)} salty words for every sweet one. By ${fdate(iso2t(last[0] + '-15'), { month: 'long' })}: ${(last[1] / last[2]).toFixed(2)} sweet for every salty. Character development.`;
+  const dayRow = ([d, n, tot]) => `<div class="it" data-d="${d}"><span>${fdate(iso2t(d), { weekday: 'short', day: 'numeric', month: 'long' })}</span><b>${n} in ${fnum(tot)}</b></div>`;
+  $('#sweetdays').innerHTML = S.sweetDays.map(dayRow).join(''); $('#saltydays').innerHTML = S.saltyDays.map(dayRow).join('');
+  ['#sweetdays', '#saltydays'].forEach(id => $(id).addEventListener('click', e => { const it = e.target.closest('.it'); if (it) jumpDay(it.dataset.d); }));
+}
+// more fun facts
+{ const G = S.gnLies, L = S.laughs, B = S.brb;
+  const lh = S.loveHours.map(a => a.slice()); const lt = lh[0].map((v, h) => v + lh[1][h]); const lpeak = lt.indexOf(Math.max(...lt));
+  const hr = h => (h % 12 || 12) + (h < 12 ? 'am' : 'pm');
+  const F = [
+    ['🌚', `${sum(G.lies)} goodnight lies`, `Out of ${sum(G.total)} goodnights, ${sum(G.lies)} were followed by 15+ more messages within the hour. Record: ${NAMES[G.worst[2]]} said goodnight and then sent ${G.worst[0]} more messages.`, G.worst[1]],
+    ['⏱️', `“brb” = ${B[0][1]} min`, `When Manu says brb / one sec, he’s back in ${B[0][1]} minutes (median, ${B[0][0]} times). Longest “one sec”: ${fdur(B[0][2] * 60)}. Gayathri: ${B[1][1]} min over ${B[1][0]} times.`],
+    ['🤣', `${fnum(sum(L.total))} laughs`, `Every AHAHA, lol, lmao and 😂 counted. Manu ${fnum(L.total[0])}, Gayathri ${fnum(L.total[1])}. The longest laugh ever typed was ${L.longest[0]} letters, by ${NAMES[L.longest[2]]}.`, L.longest[1]],
+    ['💘', `“love u” o’clock: ${hr(lpeak)}`, `The hour when “love u” is said the most (${fnum(lt[lpeak])} times across the whole chat).`],
+    ['🏜️', `Dry texting: ${S.dry[0]}% vs ${S.dry[1]}%`, `Share of messages that are just “k”, “ok”, “hmm” or “aight”. ${S.dry[0] < S.dry[1] ? 'Manu' : 'Gayathri'} is slightly less dry. Neither of you is dry.`],
+    ['🎨', `${S.themes.length} theme changes`, `${S.themes.filter(t => t[2].startsWith('Cats')).length} of them were to Cats 😺. It’s a cat household, apparently.`],
+  ];
+  $('#morefacts').innerHTML = F.map(([e, b, p, i]) => `<div class="fact"><div class="e">${e}</div><b>${b}</b><p>${esc(p)}</p>${i != null ? `<a data-i="${i}">see it →</a>` : ''}</div>`).join('');
+  $('#morefacts').addEventListener('click', e => { const a = e.target.closest('a[data-i]'); if (a) openChat(+a.dataset.i); });
+}
+
+// ================= MORE GAMES =================
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const SYSRE = /^(You|gayuchii) (changed|set|started|sent|reacted|liked|named)|Sent a doodle|Update your app/;
+const score = (k, v) => { const b = +(localStorage.getItem(k) || 0); if (v > b) localStorage.setItem(k, v); return Math.max(b, v); };
+
+// guess the month
+{ const MO = S.monthly.map(m => m[0]); const g = { s: 0, n: 0, cur: -1, done: false };
+  const next = () => { g.cur = pick(QPOOL); g.done = false;
+    const a = Math.max(0, g.cur - 1);
+    $('#gm').innerHTML = `<div class="qmsg sm"><span style="color:${COL[R[g.cur][1]]}">${NAMES[R[g.cur][1]]}:</span> “${esc(R[g.cur][2])}”</div>
+      <div class="months">${MO.map((m, j) => `<button class="btn ghost" data-m="${j}">${monShort(m)}</button>`).join('')}</div>
+      <div class="qres"></div><div class="qscore">Points <b>${g.s}</b> in ${g.n} rounds · 3 for the exact month, 1 if you’re one off</div>`; };
+  $('#gm').addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]');
+    if (b && !g.done) { g.done = true; g.n++; const ans = MO.indexOf(dkey(T[g.cur]).slice(0, 7)), d = Math.abs(+b.dataset.m - ans), p = d === 0 ? 3 : d === 1 ? 1 : 0; g.s += p;
+      $('#gm .months').querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j === ans) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
+      $('#gm .qres').innerHTML = `<p class="${p ? 'ok' : 'no'}">${p === 3 ? 'Exactly right! +3' : p ? 'So close. +1' : 'Not even close.'} It was ${fdate(T[g.cur])}, ${ftime(T[g.cur])}.</p><div class="row"><button class="btn" data-x="next">Next →</button><button class="btn ghost" data-x="open">Read it in the chat</button></div>`;
+      $('#gm .qscore').innerHTML = `Points <b>${g.s}</b> in ${g.n} rounds · best ever <b>${score('gmbest', g.s)}</b>`; return; }
+    const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'next') next(); else openChat(g.cur); });
+  next(); }
+
+// higher or lower
+{ let LW = null; const cache = new Map();
+  const count = q => { if (cache.has(q)) return cache.get(q); if (!LW) LW = R.map(r => r[3] === 0 ? r[2].toLowerCase() : '');
+    const e = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = new RegExp((/^\w/.test(q) ? '\\b' : '') + e + (/\w$/.test(q) ? '\\b' : ''), 'g'); let c = 0;
+    for (let i = 0; i < N; i++) { const t = LW[i]; if (t && t.includes(q)) c += (t.match(re) || []).length; } cache.set(q, c); return c; };
+  const POOL = [...new Set(['love u', 'miss u', 'mofo', 'pookie', 'appi', 'sorry', 'sleep', '😭', '🐞', 'dummah', 'aight', 'cute', 'gay', 'fuck u', 'fuck off', 'stfu', 'istg', 'weirdo',
+    'baby', 'boi', 'vro', 'donkey', 'hungry', 'exam', 'mom', 'trust', 'bored', 'pretty', 'kiss', 'hate u', 'goodnight', 'enthe', 'nee', 'njaan', 'idk', 'bruh', 'ummm', 'lmao', '🥺', '😞', '❤️', '💀', 'call', 'tired', 'food', 'school', 'tmrw',
+    ...S.topWords[0].slice(0, 25).map(w => w[0]), ...S.topWords[1].slice(0, 25).map(w => w[0])])];
+  const h = { a: null, b: null, streak: 0, done: false };
+  const fresh = () => { let w; do w = pick(POOL); while (w === h.a || count(w) < 5); return w; };
+  const draw = () => { h.done = false;
+    $('#hl').innerHTML = `<div class="hlv"><div class="hc"><b>“${esc(h.a)}”</b><span>${fnum(count(h.a))}</span><small>times</small></div><div class="vsx">vs</div>
+      <div class="hc q"><b>“${esc(h.b)}”</b><span>?</span><small>times</small></div></div>
+      <div class="row qbtns"><button class="btn" data-h="1">Higher ⬆</button><button class="btn ghost" data-h="0">Lower ⬇</button></div><div class="qres"></div>
+      <div class="qscore">Streak <b>${h.streak}</b> · best <b>${score('hlbest', 0)}</b></div>`; };
+  const start = () => { h.a = fresh(); h.b = fresh(); h.streak = 0; draw(); };
+  $('#hl').addEventListener('click', e => {
+    const b = e.target.closest('button[data-h]');
+    if (b && !h.done) { h.done = true; const ca = count(h.a), cb = count(h.b), ok = cb === ca || (+b.dataset.h ? cb > ca : cb < ca);
+      $('#hl .hc.q span').textContent = fnum(cb); $('#hl .hc.q').classList.add(ok ? 'right' : 'wrong');
+      if (ok) h.streak++; const best = score('hlbest', h.streak);
+      $('#hl .qbtns').innerHTML = ok ? `<button class="btn" data-n="go">Keep going →</button>` : `<button class="btn" data-n="new">Try again</button>`;
+      $('#hl .qres').innerHTML = `<p class="${ok ? 'ok' : 'no'}">${ok ? 'Correct!' : 'Nope!'} “${esc(h.b)}” was said ${fnum(cb)} times${ok ? '.' : `. Your streak ends at ${h.streak}.`}</p>`;
+      $('#hl .qscore').innerHTML = `Streak <b>${h.streak}</b> · best <b>${best}</b>`; return; }
+    const n = e.target.closest('button[data-n]'); if (!n) return;
+    if (n.dataset.n === 'go') { h.a = h.b; h.b = fresh(); draw(); } else start(); });
+  start(); }
+
+// markov bots: one per person, trained on their own messages
+const BOT = [null, null]; let REAL = null;
+const trainBot = s => { if (BOT[s]) return BOT[s]; const m = new Map(), starts = [];
+  for (let i = 0; i < N; i++) { if (R[i][3] !== 0 || R[i][1] !== s) continue; const t = R[i][2]; if (!t || SYSRE.test(t) || /https?:/.test(t)) continue;
+    const w = t.split(/\s+/).filter(Boolean); if (w.length < 2) continue; starts.push(w[0] + ' ' + w[1]);
+    for (let j = 0; j < w.length - 1; j++) { const k = w[j] + ' ' + w[j + 1], nx = j + 2 < w.length ? w[j + 2] : '\u0000'; let a = m.get(k); if (!a) m.set(k, a = []); a.push(nx); } }
+  return BOT[s] = { m, starts }; };
+const say = (s, min = 5, max = 22) => { const b = trainBot(s); if (!REAL) REAL = new Set(R.filter(r => r[3] === 0).map(r => r[2].toLowerCase()));
+  for (let tries = 0; tries < 60; tries++) { let [w1, w2] = pick(b.starts).split(' '); const out = [w1, w2];
+    while (out.length < max) { const a = b.m.get(w1 + ' ' + w2); if (!a) break; const nx = pick(a); if (nx === '\u0000') break; out.push(nx); w1 = w2; w2 = nx; }
+    const txt = out.join(' '); if (out.length >= min && txt.length <= 170 && !REAL.has(txt.toLowerCase())) return txt; }
+  return pick(b.starts) + '…'; };
+
+// real or bot?
+{ const r = { s: 0, n: 0, real: false, who: 0, i: -1, txt: '', done: false };
+  const next = () => { r.done = false; r.real = Math.random() < .5;
+    if (r.real) { r.i = pick(QPOOL); r.who = R[r.i][1]; r.txt = R[r.i][2]; } else { r.who = Math.random() < .5 ? 0 : 1; r.txt = say(r.who, 6); }
+    $('#rob').innerHTML = `<div class="qmsg"><span style="color:${COL[r.who]}">${NAMES[r.who]}:</span> “${esc(r.txt)}”</div>
+      <div class="row qbtns"><button class="btn" data-r="1">💬 Real</button><button class="btn ghost" data-r="0">🤖 Bot</button></div><div class="qres"></div>
+      <div class="qscore">Score <b>${r.s}/${r.n}</b></div>`; };
+  $('#rob').addEventListener('click', e => {
+    const b = e.target.closest('button[data-r]');
+    if (b && !r.done) { r.done = true; r.n++; const ok = (+b.dataset.r === 1) === r.real; if (ok) r.s++;
+      $('#rob .qbtns').innerHTML = `<button class="btn" data-x="next">Next →</button>${r.real ? '<button class="btn ghost" data-x="open">Read it in the chat</button>' : ''}`;
+      $('#rob .qres').innerHTML = `<p class="${ok ? 'ok' : 'no'}">${ok ? 'Correct!' : 'Fooled you!'} ${r.real ? `That’s real: ${fdate(T[r.i])} at ${ftime(T[r.i])}.` : `A robot made that up, stitched together from ${NAMES[r.who]}’s real messages.`}</p>`;
+      $('#rob .qscore').innerHTML = `Score <b>${r.s}/${r.n}</b>`; return; }
+    const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'next') next(); else openChat(r.i); });
+  // train lazily so the page loads fast
+  $('#rob').innerHTML = '<button class="btn" id="rob-go">Start 🤖</button>'; $('#rob').addEventListener('click', e => { if (e.target.id === 'rob-go') next(); }); }
+
+// text like…
+{ const bub = (s, t) => `<div class="m ${s === 0 ? 'me' : ''}"><div class="bub" style="${s === 0 ? '' : ''}">${esc(t)}</div></div>`;
+  $('#tl-m').onclick = () => $('#tl-out').innerHTML = bub(0, say(0)) + bub(0, say(0, 2, 8));
+  $('#tl-g').onclick = () => $('#tl-out').innerHTML = bub(1, say(1)) + bub(1, say(1, 2, 8));
+  $('#tl-c').onclick = () => { let h = ''; for (let k = 0; k < 6; k++) h += bub(k % 2, say(k % 2, 2, 14)); $('#tl-out').innerHTML = h; }; }
+
+// ================= WRAPPED =================
+{ const W = $('#wrapped');
+  const topE = k => S.emoji[k][0][0], topW = k => S.topWords[k][0][0];
+  const busiestI = dayFirst.get(S.busiest[0]);
+  const gnW = S.gnLies.worst, nk = S.nicks, th = S.themes, lc = S.calls.longest[0];
+  const fu = sum(ph('fuck u'));
+  const sweetM = S.moodMonthly.slice().sort((a, b) => b[1] / b[3] - a[1] / a[3])[0];
+  const SL = [
+    ['🎁', 'Manu & Gayathri', `<p>${fdate(T[0], { day: 'numeric', month: 'long' })} → ${fdate(T[N - 1], { day: 'numeric', month: 'long', year: 'numeric' })}</p><p class="big2">Your chat, wrapped.</p>`],
+    ['💬', fnum(N), `<p>messages sent. That’s <b>${fnum(N / S.activeDays)}</b> a day, every day, for ${S.spanDays} days.</p>`],
+    ['⚖️', `${Math.round(100 * S.per[0] / N)}% · ${Math.round(100 * S.per[1] / N)}%`, `<p>Manu sent ${fnum(S.per[0])}. Gayathri sent ${fnum(S.per[1])}. Basically a tie.</p>`],
+    ['📅', fdate(iso2t(S.busiest[0]), { day: 'numeric', month: 'long' }), `<p>was the loudest day ever: <b>${fnum(S.busiest[1])}</b> messages.</p>`],
+    ['🤬', fnum(fu) + '×', `<p>“fuck u”. Roughly ${Math.round(fu / S.activeDays)} a day. The national anthem of this chat.</p>`],
+    ['🏅', topE(0) === topE(1) ? topE(0) : `${topE(0)}  ${topE(1)}`, topE(0) === topE(1) ? `<p>is the top emoji for <b>both</b> of you. ${fnum(S.emoji[0][0][1] + S.emoji[1][0][1])} of them. Somebody is always crying.</p>` : `<p>Top emojis. Manu’s is ${topE(0)}, Gayathri’s is ${topE(1)}.</p>`],
+    ['🔤', `“${esc(topW(0))}” · “${esc(topW(1))}”`, `<p>Favourite words (the real ones, not the filler). Manu, then Gayathri.</p>`],
+    ['📞', fdur(lc[0]), `<p>The longest call, on ${fdate(T[lc[1]], { day: 'numeric', month: 'long' })}. ${S.calls.hours} hours on the phone in total.</p>`],
+    ['🎨', `${th.length} theme changes`, `<p>The theme wars. Cats 😺 won ${th.filter(t => t[2].startsWith('Cats')).length} times. Nobody won the war.</p>`],
+    ...(nk.length ? [['🏷️', `${nk.length} nicknames`, `<p>handed out in a single day. It ended with <b>${esc(nk[nk.length - 1][3])}</b>.</p>`]] : []),
+    ['🌚', `${gnW[0]} messages`, `<p>sent by ${NAMES[gnW[2]]} <i>after</i> saying goodnight. ${sum(S.gnLies.lies)} goodnights were lies.</p>`],
+    ['🤣', `${S.laughs.longest[0]} letters`, `<p>The longest laugh ever typed, by ${NAMES[S.laughs.longest[2]]}. ${fnum(sum(S.laughs.total))} laughs in total.</p>`],
+    ['💗', fdate(iso2t(sweetM[0] + '-15'), { month: 'long' }), `<p>was the sweetest month. Most love-u’s, miss-u’s and ❤️s per message.</p>`],
+    ['🐞', `${Math.floor((Date.now() / 1000 - ASK_T) / 86400)} days`, `<p>since “will u be my bf????”.</p><p class="big2">To be continued…</p>`],
+  ];
+  let k = 0, timer = 0;
+  const show = n => { k = Math.max(0, Math.min(SL.length - 1, n)); const [e, b, p] = SL[k];
+    W.querySelector('.bars').innerHTML = SL.map((_, j) => `<i class="${j < k ? 'done' : j === k ? 'now' : ''}"></i>`).join('');
+    W.querySelector('.slide').innerHTML = `<div class="se">${e}</div><b>${b}</b>${p}${k === SL.length - 1 ? '<button class="btn" data-close>Back to the site</button>' : ''}`;
+    W.style.setProperty('--hue', (k * 37) % 360); clearTimeout(timer); if (k < SL.length - 1) timer = setTimeout(() => show(k + 1), 6500); };
+  const open = () => { W.hidden = false; document.body.style.overflow = 'hidden'; show(0); };
+  const close = () => { W.hidden = true; document.body.style.overflow = ''; clearTimeout(timer); };
+  document.querySelectorAll('[data-wrapped]').forEach(b => b.onclick = open);
+  W.addEventListener('click', e => { if (e.target.closest('.x, [data-close]')) return close(); show(e.clientX < innerWidth / 3 ? k - 1 : k + 1); });
+  addEventListener('keydown', e => { if (W.hidden) return; if (e.key === 'Escape') close(); if (e.key === 'ArrowRight' || e.key === ' ') show(k + 1); if (e.key === 'ArrowLeft') show(k - 1); });
+}
 
 // ================= CHAT =================
 const BLOCK = 150, NB = Math.ceil(N / BLOCK), MAXB = 24;
@@ -415,11 +592,7 @@ function msgHTML(i) {
   if (k === 1) {
     cls += ' share'; const [link, st, ow] = x;
     body = `<a href="${esc(link || '#')}" target="_blank" rel="noopener"><span class="ow">🎞️ ${ow ? '@' + esc(ow) : link ? 'shared post' : 'shared post (unavailable)'}</span>${st ? `<span class="tx">${esc(st.slice(0, 140))}</span>` : ''}</a>${text ? `<span class="cap">${hilite(text)}</span>` : ''}`;
-  } else if (k === 2) { cls += ' media'; body = mediaCount(x) > 1 ? `📷 ${mediaCount(x)} photos` : '📷 Photo'; }
-  else if (k === 3) { cls += ' media'; body = '🎙️ Voice note'; }
-  else if (k === 4) { cls += ' media'; body = '🎬 Video'; }
-  else if (k === 6) { cls += ' media'; body = '✨ GIF' + (text ? `<span class="cap">${hilite(text)}</span>` : ''); }
-  else if (k === 7) { cls += ' media'; body = '📎 Attachment'; }
+  }
   else body = hilite(text);
   const rxs = rx && rx.length ? `<span class="rx">${rx.map(r => r[0]).join('')}</span>` : '';
   return pre + `<div class="m ${s === 0 ? 'me' : ''} ${first ? 'first' : ''} ${rxs ? 'has-rx' : ''}" id="m${i}" data-i="${i}"><div class="${cls}" title="${who} · ${fdate(t)} ${ftime(t)}">${body}${ed ? '<span class="ed">edited</span>' : ''}${tm}${rxs}</div></div>`;

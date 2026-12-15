@@ -14,12 +14,6 @@ def fx(s):
     try: return s.encode('latin1').decode('utf8')
     except Exception: return s
 
-def rel(uri):
-    """'your_instagram_activity/.../photos/123.jpg' -> 'photos/123.jpg' (relative to the export folder)."""
-    parts = uri.replace('\\', '/').split('/')
-    p = '/'.join(parts[-2:])
-    return p if os.path.exists(os.path.join(SRC, p)) else '!' + p   # '!' = file missing from export
-
 raw = []
 for f in glob.glob(os.path.join(SRC, 'message_*.json')):
     raw += json.load(open(f, encoding='utf-8'))['messages']
@@ -52,12 +46,12 @@ for m in raw:
         o['k'] = 1
         o['x'] = [sh.get('link', ''), fx(sh.get('share_text', ''))[:220], fx(sh.get('original_content_owner') or '')]
         if c in SYS_ATTACH: o['c'] = ''
-    elif 'photos' in m: o['k'] = 2; o['x'] = [rel(p['uri']) for p in m['photos']]
+    elif 'photos' in m: o['k'] = 2; o['x'] = len(m['photos'])
     elif 'audio_files' in m:
         # instagram sometimes stores short video clips as "audio"
-        o['k'] = 3; o['x'] = [rel(p['uri']) for p in m['audio_files']]
-    elif 'videos' in m: o['k'] = 4; o['x'] = [rel(p['uri']) for p in m['videos']]
-    elif 'gifs' in m: o['k'] = 6; o['x'] = [rel(p['uri']) for p in m['gifs']]
+        o['k'] = 3; o['x'] = len(m['audio_files'])
+    elif 'videos' in m: o['k'] = 4; o['x'] = len(m['videos'])
+    elif 'gifs' in m: o['k'] = 6; o['x'] = len(m['gifs'])
     elif c.startswith('You changed the theme') or c.startswith('Gayathri changed the theme'):
         o['k'] = 8
     elif not c:

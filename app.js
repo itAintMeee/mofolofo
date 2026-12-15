@@ -14,9 +14,8 @@ const fnum = n => Math.round(n).toLocaleString('en-US');
 const fdur = s => s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : Math.max(1, Math.round(s / 60)) + 'm';
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const iso2t = s => new Date(s + 'T12:00:00').getTime() / 1000;
-// media paths in the data are relative to the export folder (one level above /site)
-const MEDIA = '';
-const mediaList = x => (Array.isArray(x) ? x : []).map(p => p[0] === '!' ? null : MEDIA + p);
+// media files are not part of the site: the data only says how many a message had
+const mediaCount = x => Math.max(1, Array.isArray(x) ? x.length : +x || 0);
 
 const dayFirst = new Map();
 for (let i = 0; i < N; i++) { const k = dkey(T[i]); if (!dayFirst.has(k)) dayFirst.set(k, i); }
@@ -74,18 +73,6 @@ $('#h2h').innerHTML = h2h.map(([l, v, f, note]) => {
 }).join('');
 
 // ---------- timeline ----------
-// media (photos, videos, voice notes) sent within 6 hours of a milestone
-const nearMedia = (i, win = 6 * 3600) => {
-  const vis = [], voice = []; let more = 0;
-  const take = j => { const k = R[j][3], u = mediaList(R[j][4]);
-    if (k === 2 || k === 4) u.forEach(x => x && (vis.length < 4 ? vis.push({ i: j, u: x, v: k === 4, s: R[j][1] }) : more++));
-    else if (k === 3) u.forEach(x => x && (voice.length < 3 ? voice.push({ i: j, u: x, s: R[j][1] }) : more++)); };
-  take(i);
-  for (let d = 1; ; d++) { const a = i - d, b = i + d, okA = a >= 0 && T[i] - T[a] < win, okB = b < N && T[b] - T[i] < win;
-    if (!okA && !okB) break; if (okB) take(b); if (okA) take(a); }
-  vis.sort((x, y) => x.i - y.i); voice.sort((x, y) => x.i - y.i);
-  return { vis, voice, more };
-};
 const TL = S.milestones.map(m => m.slice());
 { // the day with the most voice notes gets its own milestone
   const vd = new Map(); for (let i = 0; i < N; i++) if (R[i][3] === 3) { const k = dkey(T[i]); vd.set(k, (vd.get(k) || 0) + 1); }
@@ -93,20 +80,10 @@ const TL = S.milestones.map(m => m.slice());
   TL.push(['🎙️', 'The voice note marathon', dayFirst.get(day) + R.slice(dayFirst.get(day)).findIndex(r => r[3] === 3), `${n} voice notes in a single day — the most ever. Typing was clearly too slow.`]);
   TL.sort((a, b) => a[2] - b[2]);
 }
-const TLM = [];
 $('#timeline').innerHTML = TL.map(([ic, title, i, desc]) => {
-  const md = nearMedia(i); let media = '';
-  if (md.vis.length || md.voice.length) {
-    const set = TLM.push(md.vis) - 1;
-    media = `<div class="tlm">${md.vis.length ? `<div class="th">${md.vis.map((g, n) => `<button class="tt" data-set="${set}" data-n="${n}" title="${NAMES[g.s]} · ${ftime(T[g.i])}" style="--c:${COL[g.s]}">${g.v ? `<video src="${g.u}#t=0.1" preload="metadata" muted playsinline></video><span class="play">▶</span>` : `<img src="${g.u}" loading="lazy" alt="">`}</button>`).join('')}</div>` : ''}
-      ${md.voice.map(v => `<div class="tv"><span style="color:${COL[v.s]}">🎙️ ${NAMES[v.s]} · ${ftime(T[v.i])}</span><audio controls preload="none" src="${v.u}"></audio></div>`).join('')}
-      ${md.more ? `<span class="more">+${md.more} more around this moment — read it →</span>` : ''}</div>`;
-  }
   return `<div class="ms ${/Official|love u”|confession/.test(title) ? 'big' : ''}" data-i="${i}"><div class="ic">${ic}</div><span class="go">read it →</span>
-   <span class="d">${fdate(T[i])} · ${ftime(T[i])}</span><b>${title}</b><p>${esc(desc)}</p>${media}</div>`; }).join('');
+   <span class="d">${fdate(T[i])} · ${ftime(T[i])}</span><b>${title}</b><p>${esc(desc)}</p></div>`; }).join('');
 $('#timeline').addEventListener('click', e => {
-  const tt = e.target.closest('.tt'); if (tt) { lbOpen(TLM[+tt.dataset.set], +tt.dataset.n); return; }
-  if (e.target.closest('audio, .tv')) return;
   const m = e.target.closest('.ms'); if (m) openChat(+m.dataset.i); });
 
 // ---------- before / after ----------
@@ -329,54 +306,6 @@ $('#topics').innerHTML = S.topics.slice().sort((a, b) => sum(b[2]) - sum(a[2])).
 $('#stretch').innerHTML = S.stretch.map(([w, n, i, s]) => `<div class="it" data-i="${i}"><span class="sw" style="color:${COL[s]}">${esc(w)}</span><b>${n} letters</b></div>`).join('');
 $('#stretch').addEventListener('click', e => { const it = e.target.closest('.it'); if (it) openChat(+it.dataset.i); });
 
-// ================= GALLERY =================
-const GAL = [];
-for (let i = 0; i < N; i++) { const k = R[i][3]; if (k === 2 || k === 4 || k === 6) mediaList(R[i][4]).forEach(u => u && GAL.push({ i, u, v: k === 4, s: R[i][1] })); }
-GAL.reverse(); // newest first
-let galF = 'all', galN = 0, galList = [];
-const galRender = (reset) => {
-  if (reset) { galN = 0; $('#gal').innerHTML = ''; galList = GAL.filter(g => galF === 'all' || (galF === 'v' ? g.v : String(g.s) === galF)); }
-  const add = galList.slice(galN, galN + 40); galN += add.length;
-  $('#gal').insertAdjacentHTML('beforeend', add.map((g, j) => `<button class="gi ${g.v ? 'vid' : ''}" data-n="${galN - add.length + j}" style="--c:${COL[g.s]}">${g.v ? `<video src="${g.u}#t=0.1" preload="metadata" muted playsinline></video><span class="play">▶</span>` : `<img src="${g.u}" loading="lazy" alt="">`}<span class="d">${fdate(T[g.i], { day: 'numeric', month: 'short' })}</span></button>`).join(''));
-  $('#gal-more').hidden = galN >= galList.length;
-};
-galRender(true);
-$('#gal-more').onclick = () => galRender(false);
-$('#gal-filter').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; galF = b.dataset.f; $('#gal-filter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); galRender(true); });
-// lightbox
-const lb = $('#lb'); let lbN = 0, lbSet = [];
-const lbShow = n => { lbN = (n + lbSet.length) % lbSet.length; const g = lbSet[lbN];
-  lb.querySelector('.in').innerHTML = g.v ? `<video src="${g.u}" controls autoplay playsinline></video>` : `<img src="${g.u}" alt="">`;
-  lb.querySelector('.cap').innerHTML = `<b style="color:${COL[g.s]}">${NAMES[g.s]}</b> · ${fdate(T[g.i])} · ${ftime(T[g.i])} · ${lbN + 1} / ${lbSet.length} <a data-i="${g.i}">see it in the chat →</a>`; };
-const lbOpen = (set, n) => { lbSet = set; lb.hidden = false; document.body.style.overflow = 'hidden'; lbShow(n); };
-const lbClose = () => { lb.hidden = true; lb.querySelector('.in').innerHTML = ''; document.body.style.overflow = ''; };
-$('#gal').addEventListener('click', e => { const b = e.target.closest('.gi'); if (b) lbOpen(galList, +b.dataset.n); });
-lb.addEventListener('click', e => {
-  if (e.target.closest('.x') || e.target === lb) return lbClose();
-  if (e.target.closest('.prev')) return lbShow(lbN - 1);
-  if (e.target.closest('.next')) return lbShow(lbN + 1);
-  const a = e.target.closest('a[data-i]'); if (a) { lbClose(); openChat(+a.dataset.i); }
-});
-addEventListener('keydown', e => { if (lb.hidden) return; if (e.key === 'Escape') lbClose(); if (e.key === 'ArrowLeft') lbShow(lbN - 1); if (e.key === 'ArrowRight') lbShow(lbN + 1); });
-// photos inside the chat open in the lightbox too
-document.addEventListener('click', e => { const im = e.target.closest('img[data-lb]'); if (!im) return; const i = +im.dataset.lb;
-  const set = GAL.filter(g => !g.v); const n = set.findIndex(g => g.i === i && im.src.endsWith(g.u.slice(2))); lbOpen(set, Math.max(0, n)); });
-
-// voice-note jukebox
-const VOICE = []; for (let i = 0; i < N; i++) if (R[i][3] === 3) { const u = mediaList(R[i][4])[0]; if (u) VOICE.push(i); }
-let jukeI = -1;
-const ctx = (i, before = 2, after = 2) => { let h = ''; let a = i, c = 0; while (a > 0 && c < before) { a--; if (R[a][3] === 0) c++; }
-  let b = i, d = 0; while (b < N - 1 && d < after) { b++; if (R[b][3] === 0) d++; }
-  for (let j = a; j <= b; j++) if (R[j][3] === 0 || j === i) h += j === i ? `<div class="m ${R[j][1] === 0 ? 'me' : ''}"><div class="bub hl">🎙️ this voice note</div></div>` : `<div class="m ${R[j][1] === 0 ? 'me' : ''}"><div class="bub">${esc(R[j][2])}</div></div>`;
-  return h; };
-const juke = who => { const pool = who == null ? VOICE : VOICE.filter(i => R[i][1] === who); jukeI = pool[Math.floor(Math.random() * pool.length)];
-  const s = R[jukeI][1], u = mediaList(R[jukeI][4])[0];
-  $('#juke').innerHTML = `<div class="jk"><div class="av" style="background:${COL[s]}">${NAMES[s][0]}</div><div><b>${NAMES[s]}</b><small>${fdate(T[jukeI])} · ${ftime(T[jukeI])}</small></div></div>
-    <audio controls autoplay src="${u}"></audio><div class="ctx">${ctx(jukeI)}</div>`; };
-$('#juke').innerHTML = `<p class="note" style="margin:0">${fnum(VOICE.length)} voice notes saved. ${fnum(S.media.voice[1])} from Gayathri, ${fnum(S.media.voice[0])} from Manu. Press play and get a random one with what was said around it.</p>`;
-$('#juke-btn').onclick = () => juke(); $('#juke-g').onclick = () => juke(1); $('#juke-m').onclick = () => juke(0);
-$('#juke-open').onclick = () => { if (jukeI >= 0) openChat(jukeI); };
-
 // ================= PLAY =================
 // who said it?
 const QPOOL = []; for (let i = 0; i < N; i++) { const t = R[i][2]; if (R[i][3] === 0 && t.length >= 22 && t.length <= 170 && t.split(/\s+/).length >= 5 && !/manu|gayathri|gayu/i.test(t)) QPOOL.push(i); }
@@ -486,10 +415,10 @@ function msgHTML(i) {
   if (k === 1) {
     cls += ' share'; const [link, st, ow] = x;
     body = `<a href="${esc(link || '#')}" target="_blank" rel="noopener"><span class="ow">🎞️ ${ow ? '@' + esc(ow) : link ? 'shared post' : 'shared post (unavailable)'}</span>${st ? `<span class="tx">${esc(st.slice(0, 140))}</span>` : ''}</a>${text ? `<span class="cap">${hilite(text)}</span>` : ''}`;
-  } else if (k === 2) { cls += ' pic'; body = mediaList(x).map(u => u ? `<img src="${u}" loading="lazy" alt="photo" data-lb="${i}">` : '📷 Photo (missing)').join(''); }
-  else if (k === 3) { cls += ' voice'; body = mediaList(x).map(u => u ? `<span class="vl">🎙️</span><audio controls preload="none" src="${u}"></audio>` : '🎙️ Voice note (missing)').join(''); }
-  else if (k === 4) { cls += ' pic'; body = mediaList(x).map(u => u ? `<video controls preload="metadata" playsinline src="${u}#t=0.1"></video>` : '🎬 Video (missing)').join(''); }
-  else if (k === 6) { cls += ' pic'; body = mediaList(x).map(u => u ? `<img src="${u}" loading="lazy" alt="gif">` : 'GIF').join('') + (text ? `<span class="cap">${hilite(text)}</span>` : ''); }
+  } else if (k === 2) { cls += ' media'; body = mediaCount(x) > 1 ? `📷 ${mediaCount(x)} photos` : '📷 Photo'; }
+  else if (k === 3) { cls += ' media'; body = '🎙️ Voice note'; }
+  else if (k === 4) { cls += ' media'; body = '🎬 Video'; }
+  else if (k === 6) { cls += ' media'; body = '✨ GIF' + (text ? `<span class="cap">${hilite(text)}</span>` : ''); }
   else if (k === 7) { cls += ' media'; body = '📎 Attachment'; }
   else body = hilite(text);
   const rxs = rx && rx.length ? `<span class="rx">${rx.map(r => r[0]).join('')}</span>` : '';

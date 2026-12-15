@@ -15,7 +15,7 @@ const fdur = s => s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const iso2t = s => new Date(s + 'T12:00:00').getTime() / 1000;
 // media paths in the data are relative to the export folder (one level above /site)
-const MEDIA = '../';
+const MEDIA = '';
 const mediaList = x => (Array.isArray(x) ? x : []).map(p => p[0] === '!' ? null : MEDIA + p);
 
 const dayFirst = new Map();

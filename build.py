@@ -1,7 +1,8 @@
 """Builds site/data.js from the Instagram export (message_*.json in the parent folder).
 Run:  python site/build.py
 """
-import json, glob, collections, datetime, re, os, difflib, statistics
+import json, glob, collections, datetime, re, os, difflib, statistics, sys
+sys.stdout.reconfigure(encoding="utf-8")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.dirname(HERE)
@@ -12,6 +13,12 @@ SID = {ME: 0, HER: 1}
 def fx(s):
     try: return s.encode('latin1').decode('utf8')
     except Exception: return s
+
+def rel(uri):
+    """'your_instagram_activity/.../photos/123.jpg' -> 'photos/123.jpg' (relative to the export folder)."""
+    parts = uri.replace('\\', '/').split('/')
+    p = '/'.join(parts[-2:])
+    return p if os.path.exists(os.path.join(SRC, p)) else '!' + p   # '!' = file missing from export
 
 raw = []
 for f in glob.glob(os.path.join(SRC, 'message_*.json')):
@@ -45,10 +52,12 @@ for m in raw:
         o['k'] = 1
         o['x'] = [sh.get('link', ''), fx(sh.get('share_text', ''))[:220], fx(sh.get('original_content_owner') or '')]
         if c in SYS_ATTACH: o['c'] = ''
-    elif 'photos' in m: o['k'] = 2; o['x'] = len(m['photos'])
-    elif 'audio_files' in m: o['k'] = 3
-    elif 'videos' in m: o['k'] = 4; o['x'] = len(m['videos'])
-    elif 'gifs' in m: o['k'] = 6
+    elif 'photos' in m: o['k'] = 2; o['x'] = [rel(p['uri']) for p in m['photos']]
+    elif 'audio_files' in m:
+        # instagram sometimes stores short video clips as "audio"
+        o['k'] = 3; o['x'] = [rel(p['uri']) for p in m['audio_files']]
+    elif 'videos' in m: o['k'] = 4; o['x'] = [rel(p['uri']) for p in m['videos']]
+    elif 'gifs' in m: o['k'] = 6; o['x'] = [rel(p['uri']) for p in m['gifs']]
     elif c.startswith('You changed the theme') or c.startswith('Gayathri changed the theme'):
         o['k'] = 8
     elif not c:
@@ -274,6 +283,129 @@ S['beforeAfter'] = {
     'callHours': [round(sum(o['x'][0] for o in done if o['t'] < t_ask) / 3600, 1), round(sum(o['x'][0] for o in done if o['t'] >= t_ask) / 3600, 1)],
     'days': [(dt(msgs[ASK]).date() - d0).days, (d1 - dt(msgs[ASK]).date()).days + 1],
 }
+
+# ---------- extra analysis ----------
+# reply-speed distribution
+BUCKETS = [(5, '< 5s'), (30, '5–30s'), (60, '30s–1m'), (300, '1–5m'), (1800, '5–30m'), (3600, '30m–1h'), (6 * 3600, '1–6h')]
+S['replyBuckets'] = [b[1] for b in BUCKETS]
+S['replyDist'] = []
+for k in (0, 1):
+    row = [0] * len(BUCKETS)
+    for g_ in reply[k]:
+        for bi, (lim, _) in enumerate(BUCKETS):
+            if g_ < lim: row[bi] += 1; break
+    S['replyDist'].append(row)
+
+# weekday totals per person
+wd = [[0] * 7, [0] * 7]
+for o in msgs: wd[o['s']][dt(o).weekday()] += 1
+S['weekday'] = wd
+
+# conversations ("sessions": a new one starts after 20 min of quiet)
+SG = 20 * 60
+sess = []; st = 0
+for i in range(1, N + 1):
+    if i == N or msgs[i]['t'] - msgs[i - 1]['t'] > SG:
+        sess.append((st, i - 1)); st = i
+lens = [b - a + 1 for a, b in sess]
+durs = [(msgs[b]['t'] - msgs[a]['t'], a, b - a + 1) for a, b in sess]
+lng = max(durs)
+S['sessions'] = {
+    'count': len(sess), 'medianMsgs': statistics.median(lens),
+    'avgMins': round(statistics.mean(d[0] for d in durs) / 60, 1),
+    'longest': [round(lng[0] / 3600, 1), lng[1], lng[2]],
+    'biggest': max((n, a) for a, b in sess for n in [b - a + 1]),
+}
+
+# who has the first / last word of each "day" (days roll over at 5am)
+fl = [[0, 0], [0, 0]]
+byday = collections.OrderedDict()
+for o in msgs:
+    k = (dt(o) - datetime.timedelta(hours=5)).date()
+    byday.setdefault(k, []).append(o['s'])
+for v in byday.values():
+    fl[0][v[0]] += 1; fl[1][v[-1]] += 1
+S['firstLast'] = fl
+
+# questions, caps-lock yelling
+q = [0, 0]; caps = [0, 0]; capsBase = [0, 0]
+for o in text_msgs:
+    q[o['s']] += o['c'].count('?')
+    L_ = [ch for ch in o['c'] if ch.isalpha()]
+    if len(L_) >= 4:
+        capsBase[o['s']] += 1
+        if all(ch.isupper() for ch in L_): caps[o['s']] += 1
+S['questions'] = q
+S['caps'] = caps
+S['capsPct'] = [round(100 * caps[k] / max(1, capsBase[k]), 1) for k in (0, 1)]
+
+# the most stretched-out words ever ("noooooooo")
+idx_of = {id(o): i for i, o in enumerate(msgs)}
+stretch = []
+for o in text_msgs:
+    for mm in re.finditer(r"\b\w*([a-zA-Z])\1{5,}\w*", o['c']):
+        stretch.append((len(mm.group(0)), mm.group(0), idx_of[id(o)], o['s']))
+stretch.sort(reverse=True)
+seenw = set(); S['stretch'] = []
+for L_, w_, i_, s_ in stretch:
+    key = squash(w_)
+    if key in seenw: continue
+    seenw.add(key); S['stretch'].append([w_[:60] + ('…' if len(w_) > 60 else ''), L_, i_, s_])
+    if len(S['stretch']) == 6: break
+
+# nicknames & affection
+S['nicknames'] = [[l, count_re(p)] for l, p in [
+    ('pookie', r'\bpookie+s?\b'), ('baby / babe', r'\bbab(y+|e+|ee+)\b'), ('cutie', r'\bcutie+\w*'),
+    ('sweetie / sweetheart', r'\bsweet(ie|heart|y)\w*'), ('honey', r'\bhoney\b'), ('dummah', r'\bdummah+\b'),
+    ('weirdo', r'\bweirdo+\b'), ('boi', r'\bboi+\b'), ('mofo', r'\bmo+fo+\b'), ('vro', r'\bvro+\b'),
+]]
+S['affection'] = [[e, l, count_re(p)] for e, l, p in [
+    ('🥺', 'miss u', r'\bmi+s+\s*(u+|you+|ya+)\b'), ('❤️', 'love u', r'\b(lo+v+e*|lu+b+)\s*(u+|you+|ya+)\b|\bily+\b'),
+    ('😘', 'kisses', r'\bkis+(es|y)?\b|😘|😚|💋'), ('🫂', 'hugs', r'\bhu+g+s*\b|🫂'),
+    ('🌙', 'goodnight', r'\bgood\s*ni+g+h?t+|\bgn+\b|\bnight night\b|\bnini\b'), ('☀️', 'good morning', r'\bgood\s*mo+rning|\bgm+\b'),
+    ('😍', 'cute / pretty', r'\bcu+te+\b|\bpre+t+y+\b|\bbeautiful\b|\bhandsome\b'), ('😤', 'hate u', r'\bha+te+\s*(u+|you+)\b'),
+    ('🙏', 'please', r'\bplea+se+\b|\bpl+s+\b|\bplz+\b'), ('🙇', 'sorry', r'\bs+o+r+y+\b|\bsry+\b'),
+]]
+# what we talk about
+S['topics'] = [[e, l, count_re(p)] for e, l, p in [
+    ('😴', 'sleep', r'\bsle+e*p\w*|\bnap\w*|\btired\b|\bsleepy\b'),
+    ('🍜', 'food', r'\beat(ing|en)?\b|\bfood\b|\bhungry\b|\bdinner\b|\blunch\b|\bbreakfast\b|\bpizza\b|\bchicken\b|\bbiryani\b|\bsnack\w*'),
+    ('📚', 'school', r'\bexams?\b|\btests?\b|\bhomework\b|\bclass(es)?\b|\bschool\b|\bstudy\w*|\bteacher\w*|\bassignment\w*'),
+    ('👩', 'mom', r'\bmom\b|\bmum\b|\bmommy\b|\bamma\b|\bmother\b'),
+    ('🎮', 'games', r'\bgames?\b|\bgaming\b|\bplay(ing)?\b|\bminecraft\b|\bvalorant\b|\broblox\b'),
+    ('🎵', 'music', r'\bsongs?\b|\bmusic\b|\bspotify\b|\balbum\b|\bsinging\b'),
+    ('🎬', 'movies & shows', r'\bmovies?\b|\bshow\b|\bepisode\b|\banime\b|\bnetflix\b|\bseries\b'),
+    ('🏳️‍🌈', '“gay”', r'\bga+y+\b|\bgae\b'),
+    ('💀', 'dying / dead', r'\bdying\b|\bdead\b|\bdie\b|💀'),
+    ('😩', 'bored', r'\bbored\b|\bboring\b'),
+]]
+
+# reels per month
+rm = collections.OrderedDict((k, [0, 0]) for k in mon)
+for o in msgs:
+    if o['k'] == 1: rm[dt(o).strftime('%Y-%m')][o['s']] += 1
+S['reelMonthly'] = [[k] + v for k, v in rm.items()]
+
+# word of the month: words used way more that month than the rest of the time
+import math
+mw = collections.defaultdict(collections.Counter); allw = collections.Counter()
+for o in text_msgs:
+    k = dt(o).strftime('%Y-%m')
+    for w in WORD.findall(o['c']):
+        w = squash(w)
+        if len(w) < 3 or w in STOP or w.startswith(('aha', 'hah', 'hha')): continue
+        mw[k][w] += 1; allw[w] += 1
+tot_all = sum(allw.values()); S['wordOfMonth'] = []
+for k in mon:
+    c = mw[k]; tm = sum(c.values()) or 1
+    sc = []
+    for w, n in c.items():
+        if n < 12: continue
+        rest = allw[w] - n
+        score = (n / tm) / ((rest + 2) / max(1, tot_all - tm)) * math.log(n)
+        sc.append((score, w, n))
+    sc.sort(reverse=True)
+    S['wordOfMonth'].append([k, [[w, n] for _, w, n in sc[:5]]])
 
 # ---------- milestones ----------
 def fk(k, who=None):

@@ -14,6 +14,9 @@ const fnum = n => Math.round(n).toLocaleString('en-US');
 const fdur = s => s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : Math.max(1, Math.round(s / 60)) + 'm';
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const iso2t = s => new Date(s + 'T12:00:00').getTime() / 1000;
+// media paths in the data are relative to the export folder (one level above /site)
+const MEDIA = '../';
+const mediaList = x => (Array.isArray(x) ? x : []).map(p => p[0] === '!' ? null : MEDIA + p);
 
 const dayFirst = new Map();
 for (let i = 0; i < N; i++) { const k = dkey(T[i]); if (!dayFirst.has(k)) dayFirst.set(k, i); }
@@ -71,10 +74,40 @@ $('#h2h').innerHTML = h2h.map(([l, v, f, note]) => {
 }).join('');
 
 // ---------- timeline ----------
-$('#timeline').innerHTML = S.milestones.map(([ic, title, i, desc]) =>
-  `<div class="ms ${/Official|love u”|confession/.test(title) ? 'big' : ''}" data-i="${i}"><div class="ic">${ic}</div><span class="go">read it →</span>
-   <span class="d">${fdate(T[i])} · ${ftime(T[i])}</span><b>${title}</b><p>${esc(desc)}</p></div>`).join('');
-$('#timeline').addEventListener('click', e => { const m = e.target.closest('.ms'); if (m) openChat(+m.dataset.i); });
+// media (photos, videos, voice notes) sent within 6 hours of a milestone
+const nearMedia = (i, win = 6 * 3600) => {
+  const vis = [], voice = []; let more = 0;
+  const take = j => { const k = R[j][3], u = mediaList(R[j][4]);
+    if (k === 2 || k === 4) u.forEach(x => x && (vis.length < 4 ? vis.push({ i: j, u: x, v: k === 4, s: R[j][1] }) : more++));
+    else if (k === 3) u.forEach(x => x && (voice.length < 3 ? voice.push({ i: j, u: x, s: R[j][1] }) : more++)); };
+  take(i);
+  for (let d = 1; ; d++) { const a = i - d, b = i + d, okA = a >= 0 && T[i] - T[a] < win, okB = b < N && T[b] - T[i] < win;
+    if (!okA && !okB) break; if (okB) take(b); if (okA) take(a); }
+  vis.sort((x, y) => x.i - y.i); voice.sort((x, y) => x.i - y.i);
+  return { vis, voice, more };
+};
+const TL = S.milestones.map(m => m.slice());
+{ // the day with the most voice notes gets its own milestone
+  const vd = new Map(); for (let i = 0; i < N; i++) if (R[i][3] === 3) { const k = dkey(T[i]); vd.set(k, (vd.get(k) || 0) + 1); }
+  const [day, n] = [...vd.entries()].sort((a, b) => b[1] - a[1])[0];
+  TL.push(['🎙️', 'The voice note marathon', dayFirst.get(day) + R.slice(dayFirst.get(day)).findIndex(r => r[3] === 3), `${n} voice notes in a single day — the most ever. Typing was clearly too slow.`]);
+  TL.sort((a, b) => a[2] - b[2]);
+}
+const TLM = [];
+$('#timeline').innerHTML = TL.map(([ic, title, i, desc]) => {
+  const md = nearMedia(i); let media = '';
+  if (md.vis.length || md.voice.length) {
+    const set = TLM.push(md.vis) - 1;
+    media = `<div class="tlm">${md.vis.length ? `<div class="th">${md.vis.map((g, n) => `<button class="tt" data-set="${set}" data-n="${n}" title="${NAMES[g.s]} · ${ftime(T[g.i])}" style="--c:${COL[g.s]}">${g.v ? `<video src="${g.u}#t=0.1" preload="metadata" muted playsinline></video><span class="play">▶</span>` : `<img src="${g.u}" loading="lazy" alt="">`}</button>`).join('')}</div>` : ''}
+      ${md.voice.map(v => `<div class="tv"><span style="color:${COL[v.s]}">🎙️ ${NAMES[v.s]} · ${ftime(T[v.i])}</span><audio controls preload="none" src="${v.u}"></audio></div>`).join('')}
+      ${md.more ? `<span class="more">+${md.more} more around this moment — read it →</span>` : ''}</div>`;
+  }
+  return `<div class="ms ${/Official|love u”|confession/.test(title) ? 'big' : ''}" data-i="${i}"><div class="ic">${ic}</div><span class="go">read it →</span>
+   <span class="d">${fdate(T[i])} · ${ftime(T[i])}</span><b>${title}</b><p>${esc(desc)}</p>${media}</div>`; }).join('');
+$('#timeline').addEventListener('click', e => {
+  const tt = e.target.closest('.tt'); if (tt) { lbOpen(TLM[+tt.dataset.set], +tt.dataset.n); return; }
+  if (e.target.closest('audio, .tv')) return;
+  const m = e.target.closest('.ms'); if (m) openChat(+m.dataset.i); });
 
 // ---------- before / after ----------
 const ba = S.beforeAfter;
@@ -238,6 +271,201 @@ const memory = () => {
 };
 memory(); $('#mem-btn').onclick = memory; $('#mem-open').onclick = () => openChat(memI);
 
+// ================= MORE ANALYSIS =================
+// generic grouped bars: labels[], series = [[...manu], [...gayathri]]
+const gbars = (el, labels, series, fmt = fnum, tipf) => {
+  const W = 560, H = 230, P = { l: 10, r: 10, t: 20, b: 26 }, n = labels.length;
+  const max = Math.max(...series.flat()) || 1, bw = (W - P.l - P.r) / n, w = bw * .36;
+  const y = v => H - P.b - v * (H - P.t - P.b) / max;
+  let g = '';
+  labels.forEach((lab, i) => {
+    series.forEach((s, k) => { const xx = P.l + i * bw + bw * .14 + k * (w + 2), v = s[i];
+      g += `<rect x="${xx}" y="${y(v)}" width="${w}" height="${H - P.b - y(v)}" rx="3" fill="${COL[k]}" data-t="${tipf ? tipf(i, k, v) : lab + ' · ' + NAMES[k] + ': ' + fmt(v)}"/>`; });
+    g += `<text x="${P.l + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle">${lab}</text>`;
+  });
+  el.innerHTML = svg(W, H, g);
+  el.onmousemove = e => { const r = e.target.closest('rect'); if (!r) return hideTip(); showTip(e, r.dataset.t); };
+  el.onmouseleave = hideTip;
+};
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+gbars($('#weekchart'), DAYS, S.weekday, fnum);
+{ const tot = DAYS.map((_, i) => S.weekday[0][i] + S.weekday[1][i]); const b = tot.indexOf(Math.max(...tot)), q = tot.indexOf(Math.min(...tot));
+  $('#week-note').textContent = `${['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][b]} are the loudest (${fnum(tot[b])} messages); ${['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][q]} the quietest. Weekends win by a mile.`; }
+const monShort = m => fdate(iso2t(m + '-15'), { month: 'short' });
+gbars($('#reelchart'), S.reelMonthly.map(r => monShort(r[0])), [S.reelMonthly.map(r => r[1]), S.reelMonthly.map(r => r[2])]);
+
+// word of the month
+$('#wotm').innerHTML = S.wordOfMonth.map(([m, ws]) => `<div class="wm"><b>${fdate(iso2t(m + '-15'), { month: 'long' })}</b>${ws.map(([w, c], j) =>
+  `<button class="${j ? '' : 'top'}" data-w="${esc(w)}">${esc(w)}<small>${c}</small></button>`).join('')}</div>`).join('');
+$('#wotm').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (b) explore(b.dataset.w, true); });
+
+// split-bar rows (affection, nicknames)
+const splitRows = (rows) => rows.filter(r => r[r.length - 1][0] + r[r.length - 1][1] > 0).map(r => {
+  const v = r[r.length - 1], t = v[0] + v[1], lab = r.length === 3 ? `${r[0]} ${r[1]}` : r[0];
+  return `<div class="sr" data-w="${esc(r.length === 3 ? r[1] : r[0].split(' /')[0])}"><span class="l">${esc(lab)}</span><span class="n m">${fnum(v[0])}</span><div class="bar"><div class="bm" style="width:${100 * v[0] / t}%"></div><div class="bg" style="width:${100 * v[1] / t}%"></div></div><span class="n g">${fnum(v[1])}</span></div>`;
+}).join('');
+$('#affection').innerHTML = splitRows(S.affection.slice().sort((a, b) => sum(b[2]) - sum(a[2])));
+$('#nicknames').innerHTML = splitRows(S.nicknames.slice().sort((a, b) => sum(b[1]) - sum(a[1])));
+$('#topics').innerHTML = S.topics.slice().sort((a, b) => sum(b[2]) - sum(a[2])).map(([e, l, v]) => `<div class="tp"><span class="e">${e}</span><b>${fnum(sum(v))}</b><span>${esc(l)}</span>
+  <div class="bar"><div class="bm" style="width:${100 * v[0] / (sum(v) || 1)}%"></div><div class="bg" style="width:${100 * v[1] / (sum(v) || 1)}%"></div></div></div>`).join('');
+
+// texting habits
+{ const ss = S.sessions;
+  $('#textstats').innerHTML = [
+    [fnum(ss.count), 'separate conversations', 'a new one starts after 20 min of quiet'],
+    [ss.medianMsgs, 'messages in a typical one', `averaging ${Math.round(ss.avgMins)} minutes`],
+    [ss.longest[0] + 'h', 'longest non-stop chat', `${fnum(ss.longest[2])} messages, ${fdate(T[ss.longest[1]], { day: 'numeric', month: 'short' })}`, ss.longest[1]],
+    [fnum(sum(S.questions)), 'question marks', `Manu ${fnum(S.questions[0])} · Gayathri ${fnum(S.questions[1])}`],
+    [S.capsPct[1] + '%', 'of Gayathri’s texts are ALL CAPS', `Manu: only ${S.capsPct[0]}%. She yells.`],
+    [fnum(sum(S.affection.find(a => a[1] === 'miss u')[2])), '“miss u”s', `Gayathri ${fnum(S.affection.find(a => a[1] === 'miss u')[2][1])} · Manu ${fnum(S.affection.find(a => a[1] === 'miss u')[2][0])}`],
+  ].map(b => `<div class="stat ${b[3] != null ? 'link' : ''}" ${b[3] != null ? `data-i="${b[3]}"` : ''}><b>${b[0]}</b><span>${b[1]}</span><i>${b[2]}</i></div>`).join('');
+  $('#textstats').addEventListener('click', e => { const s = e.target.closest('[data-i]'); if (s) openChat(+s.dataset.i); });
+}
+{ const D = S.replyDist, pct = D.map(r => { const t = r.reduce((a, b) => a + b, 0); return r.map(v => Math.round(1000 * v / t) / 10); });
+  gbars($('#replychart'), S.replyBuckets, pct, v => v + '%', (i, k, v) => `${NAMES[k]} · ${S.replyBuckets[i]}: ${v}% of replies (${fnum(D[k][i])})`);
+  $('#reply-note').textContent = `${Math.round(pct[0][0] + pct[0][1])}% of Manu’s and ${Math.round(pct[1][0] + pct[1][1])}% of Gayathri’s replies arrive within 30 seconds. Leaving someone on read is not a thing here.`; }
+{ const fl = S.firstLast, row = (l, v) => `<div class="fl"><div class="lab">${l}</div><div class="bar big"><div class="bm" style="width:${100 * v[0] / sum(v)}%">Manu ${v[0]}</div><div class="bg" style="width:${100 * v[1] / sum(v)}%">Gayathri ${v[1]}</div></div></div>`;
+  $('#firstlast').innerHTML = row('☀️ Sends the first message of the day', fl[0]) + row('🌙 Gets the last word of the night', fl[1]); }
+$('#stretch').innerHTML = S.stretch.map(([w, n, i, s]) => `<div class="it" data-i="${i}"><span class="sw" style="color:${COL[s]}">${esc(w)}</span><b>${n} letters</b></div>`).join('');
+$('#stretch').addEventListener('click', e => { const it = e.target.closest('.it'); if (it) openChat(+it.dataset.i); });
+
+// ================= GALLERY =================
+const GAL = [];
+for (let i = 0; i < N; i++) { const k = R[i][3]; if (k === 2 || k === 4 || k === 6) mediaList(R[i][4]).forEach(u => u && GAL.push({ i, u, v: k === 4, s: R[i][1] })); }
+GAL.reverse(); // newest first
+let galF = 'all', galN = 0, galList = [];
+const galRender = (reset) => {
+  if (reset) { galN = 0; $('#gal').innerHTML = ''; galList = GAL.filter(g => galF === 'all' || (galF === 'v' ? g.v : String(g.s) === galF)); }
+  const add = galList.slice(galN, galN + 40); galN += add.length;
+  $('#gal').insertAdjacentHTML('beforeend', add.map((g, j) => `<button class="gi ${g.v ? 'vid' : ''}" data-n="${galN - add.length + j}" style="--c:${COL[g.s]}">${g.v ? `<video src="${g.u}#t=0.1" preload="metadata" muted playsinline></video><span class="play">▶</span>` : `<img src="${g.u}" loading="lazy" alt="">`}<span class="d">${fdate(T[g.i], { day: 'numeric', month: 'short' })}</span></button>`).join(''));
+  $('#gal-more').hidden = galN >= galList.length;
+};
+galRender(true);
+$('#gal-more').onclick = () => galRender(false);
+$('#gal-filter').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; galF = b.dataset.f; $('#gal-filter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); galRender(true); });
+// lightbox
+const lb = $('#lb'); let lbN = 0, lbSet = [];
+const lbShow = n => { lbN = (n + lbSet.length) % lbSet.length; const g = lbSet[lbN];
+  lb.querySelector('.in').innerHTML = g.v ? `<video src="${g.u}" controls autoplay playsinline></video>` : `<img src="${g.u}" alt="">`;
+  lb.querySelector('.cap').innerHTML = `<b style="color:${COL[g.s]}">${NAMES[g.s]}</b> · ${fdate(T[g.i])} · ${ftime(T[g.i])} · ${lbN + 1} / ${lbSet.length} <a data-i="${g.i}">see it in the chat →</a>`; };
+const lbOpen = (set, n) => { lbSet = set; lb.hidden = false; document.body.style.overflow = 'hidden'; lbShow(n); };
+const lbClose = () => { lb.hidden = true; lb.querySelector('.in').innerHTML = ''; document.body.style.overflow = ''; };
+$('#gal').addEventListener('click', e => { const b = e.target.closest('.gi'); if (b) lbOpen(galList, +b.dataset.n); });
+lb.addEventListener('click', e => {
+  if (e.target.closest('.x') || e.target === lb) return lbClose();
+  if (e.target.closest('.prev')) return lbShow(lbN - 1);
+  if (e.target.closest('.next')) return lbShow(lbN + 1);
+  const a = e.target.closest('a[data-i]'); if (a) { lbClose(); openChat(+a.dataset.i); }
+});
+addEventListener('keydown', e => { if (lb.hidden) return; if (e.key === 'Escape') lbClose(); if (e.key === 'ArrowLeft') lbShow(lbN - 1); if (e.key === 'ArrowRight') lbShow(lbN + 1); });
+// photos inside the chat open in the lightbox too
+document.addEventListener('click', e => { const im = e.target.closest('img[data-lb]'); if (!im) return; const i = +im.dataset.lb;
+  const set = GAL.filter(g => !g.v); const n = set.findIndex(g => g.i === i && im.src.endsWith(g.u.slice(2))); lbOpen(set, Math.max(0, n)); });
+
+// voice-note jukebox
+const VOICE = []; for (let i = 0; i < N; i++) if (R[i][3] === 3) { const u = mediaList(R[i][4])[0]; if (u) VOICE.push(i); }
+let jukeI = -1;
+const ctx = (i, before = 2, after = 2) => { let h = ''; let a = i, c = 0; while (a > 0 && c < before) { a--; if (R[a][3] === 0) c++; }
+  let b = i, d = 0; while (b < N - 1 && d < after) { b++; if (R[b][3] === 0) d++; }
+  for (let j = a; j <= b; j++) if (R[j][3] === 0 || j === i) h += j === i ? `<div class="m ${R[j][1] === 0 ? 'me' : ''}"><div class="bub hl">🎙️ this voice note</div></div>` : `<div class="m ${R[j][1] === 0 ? 'me' : ''}"><div class="bub">${esc(R[j][2])}</div></div>`;
+  return h; };
+const juke = who => { const pool = who == null ? VOICE : VOICE.filter(i => R[i][1] === who); jukeI = pool[Math.floor(Math.random() * pool.length)];
+  const s = R[jukeI][1], u = mediaList(R[jukeI][4])[0];
+  $('#juke').innerHTML = `<div class="jk"><div class="av" style="background:${COL[s]}">${NAMES[s][0]}</div><div><b>${NAMES[s]}</b><small>${fdate(T[jukeI])} · ${ftime(T[jukeI])}</small></div></div>
+    <audio controls autoplay src="${u}"></audio><div class="ctx">${ctx(jukeI)}</div>`; };
+$('#juke').innerHTML = `<p class="note" style="margin:0">${fnum(VOICE.length)} voice notes saved. ${fnum(S.media.voice[1])} from Gayathri, ${fnum(S.media.voice[0])} from Manu. Press play and get a random one with what was said around it.</p>`;
+$('#juke-btn').onclick = () => juke(); $('#juke-g').onclick = () => juke(1); $('#juke-m').onclick = () => juke(0);
+$('#juke-open').onclick = () => { if (jukeI >= 0) openChat(jukeI); };
+
+// ================= PLAY =================
+// who said it?
+const QPOOL = []; for (let i = 0; i < N; i++) { const t = R[i][2]; if (R[i][3] === 0 && t.length >= 22 && t.length <= 170 && t.split(/\s+/).length >= 5 && !/manu|gayathri|gayu/i.test(t)) QPOOL.push(i); }
+const qs = { score: 0, n: 0, streak: 0, best: +(localStorage.getItem('qbest') || 0), cur: -1, done: false };
+const quizNext = () => {
+  qs.cur = QPOOL[Math.floor(Math.random() * QPOOL.length)]; qs.done = false;
+  $('#quiz').innerHTML = `<div class="qmsg">“${esc(R[qs.cur][2])}”</div>
+    <div class="row qbtns"><button class="btn qa" data-a="0" style="background:${COL[0]}">Manu</button><button class="btn qa" data-a="1">Gayathri</button></div>
+    <div class="qres"></div><div class="qscore">Score <b>${qs.score}/${qs.n}</b> · streak <b>${qs.streak}</b> · best streak <b>${qs.best}</b></div>`;
+};
+$('#quiz').addEventListener('click', e => {
+  const b = e.target.closest('.qa'); if (b && !qs.done) {
+    qs.done = true; const ok = +b.dataset.a === R[qs.cur][1]; qs.n++;
+    if (ok) { qs.score++; qs.streak++; if (qs.streak > qs.best) { qs.best = qs.streak; localStorage.setItem('qbest', qs.best); } } else qs.streak = 0;
+    const w = NAMES[R[qs.cur][1]];
+    $('#quiz .qbtns').innerHTML = `<button class="btn" id="q-next">Next one →</button><button class="btn ghost" id="q-open">Read it in the chat</button>`;
+    $('#quiz .qres').innerHTML = `<p class="${ok ? 'ok' : 'no'}">${ok ? ['Correct!', 'Nailed it.', 'You know them too well.', 'Yep!'][qs.n % 4] : 'Nope.'} It was <b style="color:${COL[R[qs.cur][1]]}">${w}</b>, ${fdate(T[qs.cur])} at ${ftime(T[qs.cur])}.</p>`;
+    $('#quiz .qscore').innerHTML = `Score <b>${qs.score}/${qs.n}</b> · streak <b>${qs.streak}</b> · best streak <b>${qs.best}</b>`;
+    return;
+  }
+  if (e.target.closest('#q-next')) quizNext();
+  if (e.target.closest('#q-open')) openChat(qs.cur);
+});
+quizNext();
+
+// word explorer
+let LOW = null;
+const MONTHS = S.monthly.map(m => m[0]);
+function explore(q, scroll) {
+  q = (q || '').trim(); if (!q) return;
+  $('#wx').value = q;
+  if (scroll) $('#play').scrollIntoView({ behavior: 'smooth' });
+  if (!LOW) LOW = R.map(r => r[2].toLowerCase());
+  const e = q.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp((/^\w/.test(q) ? '\\b' : '') + e + (/\w$/.test(q) ? '\\b' : ''), 'g');
+  const per = [0, 0], mon = MONTHS.map(() => [0, 0]), day = new Map(); let first = -1, last = -1;
+  for (let i = 0; i < N; i++) { if (R[i][3] !== 0 && R[i][3] !== 1) continue; const t = LOW[i]; if (!t.includes(q.toLowerCase())) continue;
+    const c = (t.match(re) || []).length; if (!c) continue;
+    const s = R[i][1]; per[s] += c; if (first < 0) first = i; last = i;
+    const k = dkey(T[i]); mon[MONTHS.indexOf(k.slice(0, 7))][s] += c; day.set(k, (day.get(k) || 0) + c); }
+  const tot = sum(per);
+  if (!tot) { $('#wx-out').innerHTML = `<p class="note">“${esc(q)}” has never been said. Not once. Somebody should fix that.</p>`; return; }
+  const pk = [...day.entries()].sort((a, b) => b[1] - a[1])[0];
+  $('#wx-out').innerHTML = `<div class="wxr"><div class="big"><b>${fnum(tot)}</b><span>times “${esc(q)}” was said</span></div>
+    <div class="vs"><div class="lab">Manu vs Gayathri<em>${per[0] === per[1] ? 'dead even' : NAMES[per[0] > per[1] ? 0 : 1] + ' says it more'}</em></div><div class="n">${fnum(per[0])}</div><div class="bar"><div class="bm" style="width:${100 * per[0] / tot}%"></div><div class="bg" style="width:${100 * per[1] / tot}%"></div></div><div class="n r">${fnum(per[1])}</div></div>
+    <div class="facts3"><a data-i="${first}">🥇 First: <b>${NAMES[R[first][1]]}</b>, ${fdate(T[first], { day: 'numeric', month: 'short', year: 'numeric' })}</a>
+    <a data-d="${pk[0]}">📈 Peak day: <b>${fdate(iso2t(pk[0]), { day: 'numeric', month: 'short' })}</b> (${fnum(pk[1])}×)</a>
+    <a data-i="${last}">🕐 Latest: <b>${NAMES[R[last][1]]}</b>, ${fdate(T[last], { day: 'numeric', month: 'short' })}</a></div></div>
+    <div id="wx-chart" class="chart"></div>`;
+  gbars($('#wx-chart'), MONTHS.map(monShort), [mon.map(m => m[0]), mon.map(m => m[1])]);
+}
+$('#wx-form').addEventListener('submit', e => { e.preventDefault(); explore($('#wx').value); });
+$('#wx-out').addEventListener('click', e => { const a = e.target.closest('a[data-i]'); if (a) openChat(+a.dataset.i); const d = e.target.closest('a[data-d]'); if (d) jumpDay(d.dataset.d); });
+const CHIPS = ['love u', 'miss u', 'mofo', 'pookie', 'appi', 'gay', 'sorry', 'sleep', '😭', '🐞', 'dummah', 'aight', 'cute', 'gf', 'bf'];
+$('#wx-chips').innerHTML = CHIPS.map(c => `<button data-w="${esc(c)}">${esc(c)}</button>`).join('');
+$('#wx-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) explore(b.dataset.w); });
+explore('love u');
+
+// on this day: the same date in every month
+let otdDay = new Date().getDate();
+const otd = () => {
+  const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+  $('#otd-title').innerHTML = `On this day <button class="mini-btn" id="otd-p">‹</button> the ${ord(otdDay)} of every month <button class="mini-btn" id="otd-n">›</button>`;
+  $('#otd').innerHTML = S.daily.filter(d => +d[0].slice(8) === otdDay).map(d => {
+    const n = d[1] + d[2]; if (!n) return `<div class="od empty"><b>${fdate(iso2t(d[0]), { month: 'long', year: 'numeric' })}</b><p>Silence. Not a single message.</p></div>`;
+    const a = dayFirst.get(d[0]); let best = -1, bl = 0;
+    for (let i = a; i < N && dkey(T[i]) === d[0]; i++) if (R[i][3] === 0 && R[i][2].length > bl && R[i][2].length < 240 && !/\\\[/.test(R[i][2])) { best = i; bl = R[i][2].length; }
+    return `<div class="od" data-d="${d[0]}"><b>${fdate(iso2t(d[0]), { weekday: 'short', day: 'numeric', month: 'long' })}</b><span>${fnum(n)} messages</span>${best >= 0 ? `<p><em style="color:${COL[R[best][1]]}">${NAMES[R[best][1]]}:</em> ${esc(R[best][2])}</p>` : ''}<a>read that day →</a></div>`;
+  }).join('') || '<p class="note">No days like that in the chat.</p>';
+};
+$('#otd-title').addEventListener('click', e => { if (e.target.id === 'otd-p') { otdDay = otdDay === 1 ? 31 : otdDay - 1; otd(); } if (e.target.id === 'otd-n') { otdDay = otdDay === 31 ? 1 : otdDay + 1; otd(); } });
+$('#otd').addEventListener('click', e => { const d = e.target.closest('.od[data-d]'); if (d) jumpDay(d.dataset.d); });
+otd();
+
+// awards
+{ const A = (e, t, v, fmt, lowWins, sub) => { const w = lowWins ? (v[0] < v[1] ? 0 : 1) : (v[0] > v[1] ? 0 : 1); fmt = fmt || fnum;
+    return `<div class="aw" style="--c:${COL[w]}"><div class="e">${e}</div><span class="t">${t}</span><b>${NAMES[w]}</b><i>${fmt(v[w])} vs ${fmt(v[1 - w])}${sub ? ' · ' + sub : ''}</i></div>`; };
+  const af = l => S.affection.find(a => a[1] === l)[2];
+  $('#awards').innerHTML = [
+    A('🦉', 'Night Owl', S.night, null, false, 'msgs 12–5am'), A('⚡', 'Speed Demon', S.replyMedian, v => v + 's', true, 'median reply'),
+    A('📣', 'Double Texter', S.burst, v => v.toFixed(2), false, 'msgs per turn'), A('👋', 'Conversation Starter', S.starters),
+    A('🎬', 'Meme Supplier', S.media.reels, null, false, 'reels'), A('🎙️', 'Voice of the Relationship', S.media.voice, null, false, 'voice notes'),
+    A('😭', 'Most Dramatic', ph('😭'), null, false, 'crying emojis'), A('🔊', 'CAPS LOCK CHAMPION', S.capsPct, v => v + '%'),
+    A('🙇', 'Professional Apologiser', af('sorry'), null, false, 'sorries'), A('❓', 'Most Curious', S.questions, null, false, 'question marks'),
+    A('📝', 'The Essayist', S.avgLen, v => v.toFixed(1), false, 'words / message'), A('✏️', 'The Perfectionist', S.editedCount, null, false, 'edits'),
+    A('🌙', 'Gets the Last Word', S.firstLast[1], null, false, 'nights'), A('😍', 'Biggest Flirt', af('cute / pretty'), null, false, 'cute / pretty'),
+    A('🥺', 'Misses the Most', af('miss u'), null, false, '“miss u”s'), A('❤️', 'Says “love u” More', af('love u')),
+  ].join(''); }
+
 // ================= CHAT =================
 const BLOCK = 150, NB = Math.ceil(N / BLOCK), MAXB = 24;
 const sc = $('#scroller'), blocksEl = $('#blocks');
@@ -258,10 +486,10 @@ function msgHTML(i) {
   if (k === 1) {
     cls += ' share'; const [link, st, ow] = x;
     body = `<a href="${esc(link || '#')}" target="_blank" rel="noopener"><span class="ow">🎞️ ${ow ? '@' + esc(ow) : link ? 'shared post' : 'shared post (unavailable)'}</span>${st ? `<span class="tx">${esc(st.slice(0, 140))}</span>` : ''}</a>${text ? `<span class="cap">${hilite(text)}</span>` : ''}`;
-  } else if (k === 2) { cls += ' media'; body = `📷 ${x > 1 ? x + ' photos' : 'Photo'}`; }
-  else if (k === 3) { cls += ' media'; body = '🎙️ Voice note'; }
-  else if (k === 4) { cls += ' media'; body = `🎬 ${x > 1 ? x + ' videos' : 'Video'}`; }
-  else if (k === 6) { cls += ' media'; body = 'GIF' + (text ? ' · ' + hilite(text) : ''); }
+  } else if (k === 2) { cls += ' pic'; body = mediaList(x).map(u => u ? `<img src="${u}" loading="lazy" alt="photo" data-lb="${i}">` : '📷 Photo (missing)').join(''); }
+  else if (k === 3) { cls += ' voice'; body = mediaList(x).map(u => u ? `<span class="vl">🎙️</span><audio controls preload="none" src="${u}"></audio>` : '🎙️ Voice note (missing)').join(''); }
+  else if (k === 4) { cls += ' pic'; body = mediaList(x).map(u => u ? `<video controls preload="metadata" playsinline src="${u}#t=0.1"></video>` : '🎬 Video (missing)').join(''); }
+  else if (k === 6) { cls += ' pic'; body = mediaList(x).map(u => u ? `<img src="${u}" loading="lazy" alt="gif">` : 'GIF').join('') + (text ? `<span class="cap">${hilite(text)}</span>` : ''); }
   else if (k === 7) { cls += ' media'; body = '📎 Attachment'; }
   else body = hilite(text);
   const rxs = rx && rx.length ? `<span class="rx">${rx.map(r => r[0]).join('')}</span>` : '';
@@ -355,4 +583,23 @@ $('#s-next').onclick = () => goMatch(mi + 1);
 $('#s-prev').onclick = () => goMatch(mi - 1);
 
 jump(0, false, 0);
+})();
+
+// ---------- nav: highlight the section on screen, keep it visible in the phone strip ----------
+(() => {
+  const links = [...document.querySelectorAll('#navlinks a')], strip = document.getElementById('navlinks'), pill = document.querySelector('nav.top .pill');
+  const ids = links.map(a => a.getAttribute('href').slice(1)).concat('chat');
+  const secs = ids.map(id => document.getElementById(id)).filter(Boolean);
+  let cur = null;
+  const set = id => {
+    if (id === cur) return; cur = id;
+    links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
+    pill.classList.toggle('on', id === 'chat');
+    const a = links.find(a => a.classList.contains('on'));
+    if (a && strip.scrollWidth > strip.clientWidth) strip.scrollTo({ left: a.offsetLeft - strip.clientWidth / 2 + a.offsetWidth / 2, behavior: 'smooth' });
+  };
+  const check = () => { const y = innerHeight * .35; let id = null; for (const s of secs) if (s.getBoundingClientRect().top <= y) id = s.id; set(id); };
+  let raf = 0; addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; check(); }); }, { passive: true });
+  addEventListener('resize', check); check();
+  const nav = document.querySelector('nav.top'); const sh = () => nav.classList.toggle('scrolled', scrollY > 8); addEventListener('scroll', sh, { passive: true }); sh();
 })();

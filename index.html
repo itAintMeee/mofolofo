@@ -12,10 +12,10 @@
 <body>
 <nav class="top">
   <a href="#home" class="brand">M <span>&amp;</span> G</a>
-  <div class="links">
-    <a href="#numbers">Numbers</a><a href="#story">Story</a><a href="#rhythm">Rhythm</a>
-    <a href="#words">Words</a><a href="#calls">Calls</a><a href="#fun">Fun facts</a><a href="#chat" class="pill">The chat</a>
+  <div class="links" id="navlinks">
+    <a href="#numbers">Numbers</a><a href="#story">Story</a><a href="#rhythm">Rhythm</a><a href="#words">Words</a><a href="#texting">Texting</a><a href="#calls">Calls</a><a href="#gallery">Gallery</a><a href="#play">Play</a><a href="#fun">Fun facts</a>
   </div>
+  <a href="#chat" class="pill">The chat</a>
 </nav>
 
 <header id="home" class="hero">
@@ -59,6 +59,12 @@
     <div class="card"><h4>Who’s awake when</h4><div id="hourchart" class="chart"></div><p class="note" id="night-note"></p></div>
   </div>
   <div class="card"><h4>Month by month</h4><div id="monthchart" class="chart wide"></div><p class="swipe">← swipe the chart →</p></div>
+  <div class="two">
+    <div class="card"><h4>Day of the week</h4><div id="weekchart" class="chart"></div><p class="note" id="week-note"></p></div>
+    <div class="card"><h4>Reels sent per month</h4><div id="reelchart" class="chart"></div><p class="note">The meme pipeline never sleeps.</p></div>
+  </div>
+  <h3>Word of the month <small>words that showed up way more that month than any other time</small></h3>
+  <div id="wotm" class="wotm"></div>
 </section>
 
 <section id="words">
@@ -72,6 +78,21 @@
     <div class="card"><h4>Emoji leaderboard</h4><div id="emoji" class="emoji"></div></div>
     <div class="card"><h4>Manglish corner 🌴</h4><div id="manglish"></div><p class="note">Malayalam words that sneak in between the English.</p></div>
   </div>
+  <div class="two">
+    <div class="card"><h4>The soft stuff 💕</h4><div id="affection" class="mini"></div></div>
+    <div class="card"><h4>What we call each other</h4><div id="nicknames" class="mini"></div></div>
+  </div>
+  <div class="card"><h4>What we talk about</h4><div id="topics" class="topics"></div><p class="note">Messages that mention each topic, counted with a pile of keywords. Not perfect, but very telling.</p></div>
+</section>
+
+<section id="texting">
+  <h2>How we text <small>the habits behind the messages</small></h2>
+  <div id="textstats" class="grid stats"></div>
+  <div class="two">
+    <div class="card"><h4>How fast we reply</h4><div id="replychart" class="chart"></div><p class="note" id="reply-note"></p></div>
+    <div class="card"><h4>First word, last word</h4><div id="firstlast"></div><p class="note">Who sends the first message of the day, and who gets the last word before sleep (days roll over at 5am).</p></div>
+  </div>
+  <div class="card"><h4>The most stretched-out words ever typed</h4><div id="stretch" class="list"></div></div>
 </section>
 
 <section id="calls">
@@ -81,6 +102,38 @@
     <div class="card"><h4>Call hours per month</h4><div id="callchart" class="chart wide"></div><p class="swipe">← swipe the chart →</p></div>
     <div class="card"><h4>Longest calls</h4><div id="longcalls" class="list"></div></div>
   </div>
+</section>
+
+<section id="gallery">
+  <h2>The camera roll <small>every photo, video and voice note from the chat</small></h2>
+  <div class="filters" id="gal-filter"><button class="on" data-f="all">All</button><button data-f="0">From Manu</button><button data-f="1">From Gayathri</button><button data-f="v">Videos</button></div>
+  <div id="gal" class="gal"></div>
+  <div class="row" style="justify-content:center"><button id="gal-more" class="btn ghost">Show more</button></div>
+  <div class="card jukebox">
+    <h4>Voice note jukebox 🎙️</h4>
+    <div id="juke"></div>
+    <div class="row"><button id="juke-btn" class="btn">Play a random one 🎲</button><button id="juke-g" class="btn ghost">Only Gayathri’s</button><button id="juke-m" class="btn ghost">Only Manu’s</button><button id="juke-open" class="btn ghost">Open in the chat →</button></div>
+  </div>
+</section>
+
+<section id="play">
+  <h2>Play <small>games made out of our own messages</small></h2>
+  <div class="card quiz">
+    <h4>Who said it?</h4>
+    <div id="quiz"></div>
+  </div>
+  <div class="card">
+    <h4>Word explorer 🔎</h4>
+    <form id="wx-form" class="wx"><input id="wx" type="search" placeholder="Type any word or phrase… e.g. love u" autocomplete="off"><button class="btn">Count it</button></form>
+    <div class="chips" id="wx-chips"></div>
+    <div id="wx-out"></div>
+  </div>
+  <div class="card">
+    <h4 id="otd-title">On this day</h4>
+    <div id="otd" class="otd"></div>
+  </div>
+  <h3>The awards <small>handed out by the data, no appeals</small></h3>
+  <div id="awards" class="grid awards"></div>
 </section>
 
 <section id="fun">
@@ -116,6 +169,7 @@
   </div>
 </section>
 </main>
+<div id="lb" class="lb" hidden><button class="x" aria-label="Close">✕</button><button class="nav prev" aria-label="Previous">‹</button><div class="in"></div><button class="nav next" aria-label="Next">›</button><div class="cap"></div></div>
 <footer>made with way too many “mofo”s · <span id="foot"></span></footer>
 <script src="data.js"></script>
 <script src="app.js"></script>

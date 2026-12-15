@@ -1,6 +1,9 @@
 (() => {
 const S = window.STATS, R = window.MSGS, N = R.length;
-const NAMES = S.names, COL = ['#7fa8ff', '#ff7eb3'];
+const NAMES = S.names, COL = ['#2f6bff', '#ff3d8b'];
+// theme colours used inside the SVG charts (keep in step with style.css)
+const TH = { grid: '#eadcc6', mark: '#ff7a00', empty: '#f3e7d3', ink: '#1d1530', heat: a => `rgba(255,61,139,${a})` };
+const SPICY = new RegExp(S.spicy, 'i');   // keeps private stuff out of anything picked at random
 const $ = (s, el = document) => el.querySelector(s);
 const T = new Float64Array(N);
 { let t = window.T0; for (let i = 0; i < N; i++) { t += R[i][0]; T[i] = t; } }
@@ -28,12 +31,27 @@ addEventListener('scroll', hideTip, { passive: true });
 
 // ---------- hero ----------
 const ASK_T = T[S.milestones.find(m => m[1] === 'Official!')[2]];
-$('.bugs').innerHTML = Array.from({ length: 12 }, () => `<span style="left:${Math.random() * 96}%;top:${Math.random() * 92}%;animation-delay:-${Math.random() * 14}s">${Math.random() < .7 ? '🐞' : '❤'}</span>`).join('');
+{ const STK = ['🐞', '❤️', '🐒', '🫶', '😭', '🐞', '💋', '🐸', '🌝', '🐞', '🍬', '🥺', '🫏', '🐞'];
+  $('.bugs').innerHTML = STK.map((e, j) => `<span style="left:${j % 2 ? 87 + (j * 7) % 10 : 1 + (j * 5) % 11}%;top:${(j * 41) % 84 + 6}%;--r:${(j % 5 - 2) * 9}deg;animation-delay:-${j * 1.3}s">${e}</span>`).join(''); }
 const countUp = (el, to, ms = 1600) => { const t0 = performance.now(); const f = now => { const p = Math.min(1, (now - t0) / ms); el.textContent = fnum(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); };
 countUp($('#h-total'), N); countUp($('#h-days'), S.spanDays);
 $('#h-since').textContent = fdate(T[0], { day: 'numeric', month: 'short', year: 'numeric' });
-countUp($('#h-together'), Math.floor((Date.now() / 1000 - ASK_T) / 86400));
 countUp($('#h-perday'), N / S.activeDays);
+countUp($('#h-love'), S.phrases.find(p => p[0].startsWith('love u'))[1].reduce((a, b) => a + b, 0));
+// live "together for" clock + next monthiversary
+{ const ask = new Date(ASK_T * 1000), el = $('#clock');
+  const tick = () => { let s = Math.max(0, Math.floor(Date.now() / 1000 - ASK_T)); const d = Math.floor(s / 86400); s -= d * 86400;
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    el.innerHTML = [[d, 'days'], [h, 'hrs'], [m, 'min'], [sec, 'sec']].map(([v, l]) => `<div><b>${l === 'days' ? v : pad(v)}</b><small>${l}</small></div>`).join(''); };
+  tick(); setInterval(tick, 1000);
+  const now = new Date(); let n = new Date(now.getFullYear(), now.getMonth(), ask.getDate());
+  if (n <= now) n = new Date(now.getFullYear(), now.getMonth() + 1, ask.getDate());
+  const months = (n.getFullYear() - ask.getFullYear()) * 12 + n.getMonth() - ask.getMonth(), left = Math.ceil((n - now) / 864e5);
+  $('#next-anniv').textContent = `since ${fdate(ASK_T, { day: 'numeric', month: 'long', year: 'numeric' })} · ${months}-month anniversary in ${left} day${left === 1 ? '' : 's'} 🎉`; }
+// catchphrase ticker
+{ const W = ['fuck u', 'mofolofo', 'lessgooo', 'u ate?', 'gok gok', 'ummaahh', 'i was crazy once', 'wym was', 'huss huss', 'issoke', 'appi kochee', '67', 'u da real donkey', 'fs fs', 'diabetic', 'dummahh', 'trust', 'stacy', 'larry will steal ur toes', 'love u tooooo'];
+  const one = W.map((w, j) => `<span class="${j % 2 ? 'g' : 'm'}">${esc(w)}</span><i>✦</i>`).join('');
+  $('#ticker').innerHTML = one + one; }
 $('#foot').textContent = `${fdate(T[0])} → ${fdate(T[N - 1])}`;
 
 // ---------- big stats ----------
@@ -96,12 +114,12 @@ const svg = (w, h, inner) => `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="
   const x = i => P.l + i * (W - P.l - P.r) / (D.length - 1), y = v => H - P.b - v * (H - P.t - P.b) / max;
   const area = (lo, hi, c) => `<path d="M${D.map((d, i) => x(i) + ',' + y(hi(d))).join('L')}L${D.map((d, i) => [i, d]).reverse().map(([i, d]) => x(i) + ',' + y(lo(d))).join('L')}Z" fill="${c}" opacity=".9"/>`;
   let g = '';
-  for (let v = 0; v <= max; v += 1000) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#2a203b"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end">${v / 1000}k</text>`;
+  for (let v = 0; v <= max; v += 1000) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="${TH.grid}"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end">${v / 1000}k</text>`;
   D.forEach((d, i) => { if (d[0].endsWith('-01')) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${fdate(iso2t(d[0]), { month: 'short' })}</text>`; });
-  const mark = (iso, label) => { const i = D.findIndex(d => d[0] === iso); return `<line x1="${x(i)}" x2="${x(i)}" y1="${P.t - 8}" y2="${H - P.b}" stroke="#ffd27a" stroke-dasharray="3 3"/><text x="${x(i) + 4}" y="${P.t - 10}" style="fill:#ffd27a">${label}</text>`; };
+  const mark = (iso, label) => { const i = D.findIndex(d => d[0] === iso); return `<line x1="${x(i)}" x2="${x(i)}" y1="${P.t - 8}" y2="${H - P.b}" stroke="${TH.mark}" stroke-dasharray="3 3"/><text x="${x(i) + 4}" y="${P.t - 10}" style="fill:${TH.mark};font-weight:700">${label}</text>`; };
   g += area(() => 0, d => d[1], COL[0]) + area(d => d[1], d => d[1] + d[2], COL[1]);
-  g += mark('2026-06-18', '💌 confession') + mark('2026-09-04', '💍 official');
-  g += `<line id="dl-cur" y1="${P.t}" y2="${H - P.b}" stroke="#fff" opacity="0"/><rect x="${P.l}" y="0" width="${W - P.l - P.r}" height="${H}" fill="transparent" id="dl-hit" style="cursor:pointer"/>`;
+  g += mark('2026-06-18', '💌 confession') + mark('2026-09-04', '💍 official') + mark('2026-12-13', '💯 100 days');
+  g += `<line id="dl-cur" y1="${P.t}" y2="${H - P.b}" stroke="${TH.ink}" opacity="0"/><rect x="${P.l}" y="0" width="${W - P.l - P.r}" height="${H}" fill="transparent" id="dl-hit" style="cursor:pointer"/>`;
   const el = $('#dailychart'); el.innerHTML = svg(W, H, g);
   const hit = $('#dl-hit'), cur = $('#dl-cur');
   const idx = e => { const r = el.querySelector('svg').getBoundingClientRect(); const vx = (e.clientX - r.left) * W / r.width; return Math.max(0, Math.min(D.length - 1, Math.round((vx - P.l) / ((W - P.l - P.r) / (D.length - 1))))); };
@@ -121,13 +139,13 @@ const svg = (w, h, inner) => `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="
   const D = S.daily, max = Math.max(...D.map(d => d[1] + d[2]));
   const months = {};
   D.forEach(d => (months[d[0].slice(0, 7)] = months[d[0].slice(0, 7)] || []).push(d));
-  const stars = { '2026-06-18': '💌 confession', '2026-09-04': '💍 official', '2026-09-12': '❤️ first love u', [dkey(T[0])]: '👋 first message' };
+  const stars = { '2026-06-18': '💌 confession', '2026-09-04': '💍 official', '2026-09-12': '❤️ first love u', '2026-10-04': '🗓️ one month', '2026-11-04': '🗓️ two months', '2026-12-04': '🗓️ three months', '2026-12-13': '💯 100 days', [dkey(T[0])]: '👋 first message' };
   $('#calendar').innerHTML = Object.entries(months).map(([m, days]) => {
     const first = new Date(days[0][0] + 'T12:00:00'); const off = (first.getDay() + 6) % 7 + (first.getDate() - 1);
     const pre = Array.from({ length: (new Date(m + '-01T12:00:00').getDay() + 6) % 7 + (+days[0][0].slice(8) - 1) }, () => '<div class="c off"></div>').join('');
     return `<div><div class="month">${fdate(iso2t(m + '-15'), { month: 'long' })}</div><div class="cells">${pre}${days.map(d => {
       const v = d[1] + d[2], a = v ? .15 + .85 * Math.sqrt(v / max) : 0;
-      return `<div class="c ${stars[d[0]] ? 'star' : ''}" data-d="${d[0]}" data-v="${v}" style="background:${v ? `rgba(255,126,179,${a})` : '#241a33'}"></div>`; }).join('')}</div></div>`;
+      return `<div class="c ${stars[d[0]] ? 'star' : ''}" data-d="${d[0]}" data-v="${v}" style="background:${v ? TH.heat(a) : TH.empty}"></div>`; }).join('')}</div></div>`;
   }).join('');
   const cal = $('#calendar');
   cal.addEventListener('mousemove', e => { const c = e.target.closest('.c:not(.off)'); if (!c) return hideTip(); showTip(e, `<b>${fdate(iso2t(c.dataset.d))}</b><br>${fnum(+c.dataset.v)} messages${stars[c.dataset.d] ? '<br>' + stars[c.dataset.d] : ''}`); });
@@ -141,7 +159,7 @@ const svg = (w, h, inner) => `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   let g = '';
   H.forEach((row, d) => { g += `<text x="${L - 8}" y="${Tp + d * ch + 15}" text-anchor="end">${days[d]}</text>`;
-    row.forEach((v, h) => g += `<rect x="${L + h * cw}" y="${Tp + d * ch}" width="${cw - 2}" height="${ch - 2}" rx="4" fill="rgba(255,126,179,${.06 + .94 * v / max})" data-v="${v}" data-l="${days[d]} ${h}:00"/>`); });
+    row.forEach((v, h) => g += `<rect x="${L + h * cw}" y="${Tp + d * ch}" width="${cw - 2}" height="${ch - 2}" rx="4" fill="${TH.heat(.06 + .94 * v / max)}" data-v="${v}" data-l="${days[d]} ${h}:00"/>`); });
   for (let h = 0; h < 24; h += 3) g += `<text x="${L + h * cw + cw / 2}" y="${Tp + 7 * ch + 14}" text-anchor="middle">${h === 0 ? '12a' : h < 12 ? h + 'a' : h === 12 ? '12p' : (h - 12) + 'p'}</text>`;
   const el = $('#heat'); el.innerHTML = svg(L + 24 * cw, Tp + 7 * ch + 22, g);
   el.addEventListener('mousemove', e => { const r = e.target.closest('rect'); if (!r) return hideTip(); showTip(e, `${r.dataset.l} · ${fnum(+r.dataset.v)} messages`); });
@@ -211,7 +229,7 @@ $('#longcalls').addEventListener('click', e => { const it = e.target.closest('.i
 const mono = S.monologue, sil = S.silence;
 const rxBug = S.reactions.map(r => (r.find(x => x[0] === '🐞') || [0, 0])[1]);
 const facts = [
-  ['🗣️', `${mono[0]} messages in a row`, `${NAMES[mono[2]]} once sent ${mono[0]} messages without a single reply, on ${fdate(T[mono[1]])}.`, mono[1]],
+  ['🗣️', `${mono[0]} messages in a row`, `${NAMES[mono[2]]} once sent ${mono[0]} messages in a row before ${NAMES[1 - mono[2]]} got a single word in, on ${fdate(T[mono[1]])}.`, mono[1]],
   ['🤐', `${Math.round(sil[0] / 24 * 10) / 10} days of silence`, `The longest gap in the whole chat: ${sil[0]} hours, ending ${fdate(T[sil[1]])}. Everything else? Non-stop.`, sil[1]],
   ['🔥', `${S.streak}-day streak`, `${S.streak} days in a row without missing a single day of talking.`],
   ['🐞', `${rxBug[0] + rxBug[1]} ladybug reactions`, `The ladybug is clearly a thing. Gayathri: ${rxBug[1]}, Manu: ${rxBug[0]}.`],
@@ -231,10 +249,10 @@ $('#essays').addEventListener('click', e => { const a = e.target.closest('a[data
 // random memory
 let memI = 0;
 const memory = () => {
-  do { memI = Math.floor(Math.random() * N); } while (R[memI][3] !== 0 || R[memI][2].length < 18);
+  do { memI = Math.floor(Math.random() * N); } while (R[memI][3] !== 0 || R[memI][2].length < 18 || SPICY.test(R[memI][2]));
   let a = memI; while (a > 0 && memI - a < 3) a--;
   let html = `<p class="note" style="margin:0 0 8px">${fdate(T[memI])} · ${ftime(T[memI])}</p>`;
-  for (let i = a; i < Math.min(N, memI + 4); i++) if (R[i][3] === 0) html += `<div class="m ${R[i][1] === 0 ? 'me' : ''}"><div class="bub" ${i === memI ? 'style="outline:2px solid #ffd27a"' : ''}>${esc(R[i][2])}</div></div>`;
+  for (let i = a; i < Math.min(N, memI + 4); i++) if (R[i][3] === 0 && !SPICY.test(R[i][2])) html += `<div class="m ${R[i][1] === 0 ? 'me' : ''}"><div class="bub" ${i === memI ? 'style="outline:3px solid var(--sun)"' : ''}>${esc(R[i][2])}</div></div>`;
   $('#memory').innerHTML = html;
 };
 memory(); $('#mem-btn').onclick = memory; $('#mem-open').onclick = () => openChat(memI);
@@ -299,7 +317,7 @@ $('#stretch').addEventListener('click', e => { const it = e.target.closest('.it'
 
 // ================= PLAY =================
 // who said it?
-const QPOOL = []; for (let i = 0; i < N; i++) { const t = R[i][2]; if (R[i][3] === 0 && t.length >= 22 && t.length <= 170 && t.split(/\s+/).length >= 5 && !/manu|gayathri|gayu/i.test(t)) QPOOL.push(i); }
+const QPOOL = []; for (let i = 0; i < N; i++) { const t = R[i][2]; if (R[i][3] === 0 && t.length >= 22 && t.length <= 170 && t.split(/\s+/).length >= 5 && !/manu|gayathri|gayu/i.test(t) && !SPICY.test(t)) QPOOL.push(i); }
 const qs = { score: 0, n: 0, streak: 0, best: +(localStorage.getItem('qbest') || 0), cur: -1, done: false };
 const quizNext = () => {
   qs.cur = QPOOL[Math.floor(Math.random() * QPOOL.length)]; qs.done = false;
@@ -350,7 +368,7 @@ function explore(q, scroll) {
 }
 $('#wx-form').addEventListener('submit', e => { e.preventDefault(); explore($('#wx').value); });
 $('#wx-out').addEventListener('click', e => { const a = e.target.closest('a[data-i]'); if (a) openChat(+a.dataset.i); const d = e.target.closest('a[data-d]'); if (d) jumpDay(d.dataset.d); });
-const CHIPS = ['love u', 'miss u', 'mofo', 'pookie', 'appi', 'gay', 'sorry', 'sleep', '😭', '🐞', 'dummah', 'aight', 'cute', 'gf', 'bf'];
+const CHIPS = ['love u', 'miss u', 'mofolofo', 'lessgoo', 'u ate', 'gok gok', 'larry', 'stacy', 'mofo', 'pookie', 'appi', 'gay', 'sorry', 'sleep', '😭', '🐞', 'dummah', 'aight', 'cute', 'gf', 'bf'];
 $('#wx-chips').innerHTML = CHIPS.map(c => `<button data-w="${esc(c)}">${esc(c)}</button>`).join('');
 $('#wx-chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) explore(b.dataset.w); });
 explore('love u');
@@ -363,7 +381,7 @@ const otd = () => {
   $('#otd').innerHTML = S.daily.filter(d => +d[0].slice(8) === otdDay).map(d => {
     const n = d[1] + d[2]; if (!n) return `<div class="od empty"><b>${fdate(iso2t(d[0]), { month: 'long', year: 'numeric' })}</b><p>Silence. Not a single message.</p></div>`;
     const a = dayFirst.get(d[0]); let best = -1, bl = 0;
-    for (let i = a; i < N && dkey(T[i]) === d[0]; i++) if (R[i][3] === 0 && R[i][2].length > bl && R[i][2].length < 240 && !/\\\[/.test(R[i][2])) { best = i; bl = R[i][2].length; }
+    for (let i = a; i < N && dkey(T[i]) === d[0]; i++) if (R[i][3] === 0 && R[i][2].length > bl && R[i][2].length < 240 && !/\\\[/.test(R[i][2]) && !SPICY.test(R[i][2])) { best = i; bl = R[i][2].length; }
     return `<div class="od" data-d="${d[0]}"><b>${fdate(iso2t(d[0]), { weekday: 'short', day: 'numeric', month: 'long' })}</b><span>${fnum(n)} messages</span>${best >= 0 ? `<p><em style="color:${COL[R[best][1]]}">${NAMES[R[best][1]]}:</em> ${esc(R[best][2])}</p>` : ''}<a>read that day →</a></div>`;
   }).join('') || '<p class="note">No days like that in the chat.</p>';
 };
@@ -398,7 +416,7 @@ const split2 = (v) => { const t = v[0] + v[1] || 1; return `<div class="bar"><di
   $('#jokegrid').addEventListener('click', e => { const a = e.target.closest('a[data-a]'); if (!a) return; const j = +a.closest('.joke').dataset.j;
     if (a.dataset.a === 'first') return openChat(J[j][4]);
     const ex = J[j][5]; openChat(ex[pos[j]++ % ex.length]); });
-  const U = S.udaReal, mx = U[0][1];
+  const U = S.udaReal.filter(u => !SPICY.test(u[0])), mx = U[0][1];
   $('#udareal').innerHTML = U.map(([w, n]) => `<button data-w="u da real ${esc(w)}" style="font-size:${13 + 10 * n / mx}px">u da real <b>${esc(w)}</b><small>${n}</small></button>`).join('');
   $('#udareal').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (b) explore(b.dataset.w, true); });
 }
@@ -479,7 +497,7 @@ const score = (k, v) => { const b = +(localStorage.getItem(k) || 0); if (v > b) 
     const e = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = new RegExp((/^\w/.test(q) ? '\\b' : '') + e + (/\w$/.test(q) ? '\\b' : ''), 'g'); let c = 0;
     for (let i = 0; i < N; i++) { const t = LW[i]; if (t && t.includes(q)) c += (t.match(re) || []).length; } cache.set(q, c); return c; };
   const POOL = [...new Set(['love u', 'miss u', 'mofo', 'pookie', 'appi', 'sorry', 'sleep', '😭', '🐞', 'dummah', 'aight', 'cute', 'gay', 'fuck u', 'fuck off', 'stfu', 'istg', 'weirdo',
-    'baby', 'boi', 'vro', 'donkey', 'hungry', 'exam', 'mom', 'trust', 'bored', 'pretty', 'kiss', 'hate u', 'goodnight', 'enthe', 'nee', 'njaan', 'idk', 'bruh', 'ummm', 'lmao', '🥺', '😞', '❤️', '💀', 'call', 'tired', 'food', 'school', 'tmrw',
+    'baby', 'boi', 'vro', 'donkey', 'mofolofo', 'lessgoo', 'gok gok', 'larry', 'stacy', 'issoke', 'u ate', 'diabetic', 'huss', '67', 'appi kochee', 'hungry', 'exam', 'mom', 'trust', 'bored', 'pretty', 'kiss', 'hate u', 'goodnight', 'enthe', 'nee', 'njaan', 'idk', 'bruh', 'ummm', 'lmao', '🥺', '😞', '❤️', '💀', 'call', 'tired', 'food', 'school', 'tmrw',
     ...S.topWords[0].slice(0, 25).map(w => w[0]), ...S.topWords[1].slice(0, 25).map(w => w[0])])];
   const h = { a: null, b: null, streak: 0, done: false };
   const fresh = () => { let w; do w = pick(POOL); while (w === h.a || count(w) < 5); return w; };
@@ -511,7 +529,7 @@ const trainBot = s => { if (BOT[s]) return BOT[s]; const m = new Map(), starts =
 const say = (s, min = 5, max = 22) => { const b = trainBot(s); if (!REAL) REAL = new Set(R.filter(r => r[3] === 0).map(r => r[2].toLowerCase()));
   for (let tries = 0; tries < 60; tries++) { let [w1, w2] = pick(b.starts).split(' '); const out = [w1, w2];
     while (out.length < max) { const a = b.m.get(w1 + ' ' + w2); if (!a) break; const nx = pick(a); if (nx === '\u0000') break; out.push(nx); w1 = w2; w2 = nx; }
-    const txt = out.join(' '); if (out.length >= min && txt.length <= 170 && !REAL.has(txt.toLowerCase())) return txt; }
+    const txt = out.join(' '); if (out.length >= min && txt.length <= 170 && !REAL.has(txt.toLowerCase()) && !SPICY.test(txt)) return txt; }
   return pick(b.starts) + '…'; };
 
 // real or bot?
@@ -537,6 +555,89 @@ const say = (s, min = 5, max = 22) => { const b = trainBot(s); if (!REAL) REAL =
   $('#tl-g').onclick = () => $('#tl-out').innerHTML = bub(1, say(1)) + bub(1, say(1, 2, 8));
   $('#tl-c').onclick = () => { let h = ''; for (let k = 0; k < 6; k++) h += bub(k % 2, say(k % 2, 2, 14)); $('#tl-out').innerHTML = h; }; }
 
+// ================= ROUND 3: chapters, love, cast, storms =================
+const MON = S.monthly.map(m => m[0]);
+const monLong = m => fdate(iso2t(m + '-15'), { month: 'long' });
+// chapters
+{ const wotm = new Map(S.wordOfMonth), best = new Map(S.monthBest.map(b => [b[0], b.slice(1)])), calls = new Map(S.callMonthly), love = new Map(S.loveMonthly.map(r => [r[0], r[1] + r[2]]));
+  const msgs = new Map(S.monthly.map(r => [r[0], r[1] + r[2]]));
+  const tilt = [-1.2, .8, -.5, 1.1, -.9, .6, -1, .9, -.4];
+  $('#chapters').innerHTML = S.chapters.map(([m, title, blurb], j) => {
+    const w = (wotm.get(m) || [])[0], b = best.get(m);
+    return `<article class="chap" style="--t:${tilt[j % tilt.length]}deg;--c:${['var(--m)', 'var(--g)', 'var(--sun)', 'var(--mint)', 'var(--lav)'][j % 5]}" data-m="${m}">
+      <div class="cn">Chapter ${j + 1}</div><div class="cm">${monLong(m)}</div><b>${esc(title)}</b><p>${esc(blurb)}</p>
+      <div class="cs"><span><b>${fnum(msgs.get(m))}</b>messages</span><span><b>${fnum(love.get(m) || 0)}</b>“love u”s</span><span><b>${calls.get(m) || 0}h</b>on calls</span></div>
+      <div class="cf">${w ? `<button data-w="${esc(w[0])}">word: <b>${esc(w[0])}</b></button>` : ''}<button data-d="${b[0]}">loudest: <b>${fdate(iso2t(b[0]), { day: 'numeric', month: 'short' })}</b> (${fnum(b[1])})</button><button data-r="${m}">random moment 🎲</button></div></article>`; }).join('');
+  $('#chapters').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.w) return explore(b.dataset.w, true);
+    if (b.dataset.d) return jumpDay(b.dataset.d);
+    if (b.dataset.r) { const pool = QPOOL.filter(i => dkey(T[i]).startsWith(b.dataset.r)); if (pool.length) openChat(pick(pool)); }
+  }); }
+
+// love stats
+{ const lu = S.phrases.find(p => p[0].startsWith('love u'))[1], LB = S.loveBack, kiss = S.kissMonthly.reduce((a, r) => a + r[1] + r[2], 0);
+  const mlf = S.mofoEvo.mofolofo.reduce((a, r) => [a[0] + r[1], a[1] + r[2]], [0, 0]);
+  const peak = S.loveMonthly.slice().sort((a, b) => (b[1] + b[2]) - (a[1] + a[2]))[0];
+  $('#lovestats').innerHTML = [
+    [fnum(sum(lu)), '“love u”s', `Manu ${fnum(lu[0])} · Gayathri ${fnum(lu[1])}`],
+    [LB.median[1] + 's', 'for Gayathri to say it back', `when Manu says it first (median). Manu takes ${LB.median[0]}s.`],
+    [LB.pct[0] + '%', 'of Manu’s “love u”s get one back', `within half an hour. Gayathri’s: ${LB.pct[1]}%.`],
+    [fnum(kiss), 'kisses typed', 'ummaahh, 😘, 💋 and “kisses”'],
+    [fnum(sum(mlf)), '“mofolofo”s', `Manu ${fnum(mlf[0])} · Gayathri ${fnum(mlf[1])}`],
+    [fnum(sum(S.ate)), '“u ate?” check-ins', `Gayathri asks ${fnum(S.ate[1])} times, Manu ${fnum(S.ate[0])}`],
+  ].map(b => `<div class="stat"><b>${b[0]}</b><span>${b[1]}</span><i>${b[2]}</i></div>`).join('');
+  const L = S.loveMonthly.filter(r => r[0] >= '2026-09' || r[1] + r[2] > 0);
+  gbars($('#lovechart'), L.map(r => monShort(r[0])), [L.map(r => r[1]), L.map(r => r[2])]);
+  $('#love-note').textContent = `${fnum(S.loveMonthly.filter(r => r[0] < '2026-09').reduce((a, r) => a + r[1] + r[2], 0))} before Sep 4. Then ${fnum(sum(lu) - S.loveMonthly.filter(r => r[0] < '2026-09').reduce((a, r) => a + r[1] + r[2], 0))} after. ${monLong(peak[0])} was the peak: ${fnum(peak[1] + peak[2])}, about ${Math.round((peak[1] + peak[2]) / 31)} a day.`;
+  const E = S.mofoEvo, ms = E.mofo.map((r, j) => [r[0], r[1] + r[2], E.mofolofo[j][1] + E.mofolofo[j][2]]).filter(r => r[1] + r[2] > 0);
+  { const W = 560, H = 230, P = { l: 10, r: 10, t: 20, b: 26 }, n = ms.length, max = Math.max(...ms.map(r => r[1] + r[2])), bw = (W - P.l - P.r) / n;
+    const y = v => (H - P.t - P.b) * v / max; let g = '';
+    ms.forEach(([m, a, b], i) => { const x = P.l + i * bw + bw * .18, w = bw * .64, base = H - P.b;
+      g += `<rect x="${x}" y="${base - y(a)}" width="${w}" height="${y(a)}" rx="3" fill="${COL[0]}" data-t="${monLong(m)}: ${fnum(a)} × mofo"/>`;
+      if (b) g += `<rect x="${x}" y="${base - y(a) - y(b)}" width="${w}" height="${y(b)}" rx="3" fill="#ffc93c" data-t="${monLong(m)}: ${fnum(b)} × mofolofo"/>`;
+      g += `<text x="${x + w / 2}" y="${base - y(a) - y(b) - 5}" text-anchor="middle">${fnum(a + b)}</text><text x="${x + w / 2}" y="${H - 8}" text-anchor="middle">${monShort(m)}</text>`; });
+    const el = $('#mofochart'); el.innerHTML = svg(W, H, g); el.onmousemove = e => { const r = e.target.closest('rect'); if (!r) return hideTip(); showTip(e, r.dataset.t); }; el.onmouseleave = hideTip; }
+  const first = S.milestones.find(m => m[1] === 'Mofo evolves');
+  $('#mofo-note').innerHTML = `Blue = plain “mofo”, yellow = the evolved form. First “mofolofo”: ${first ? `<a data-i="${first[2]}">${fdate(T[first[2]], { day: 'numeric', month: 'long' })} →</a>` : '—'}`;
+  $('#mofo-note').addEventListener('click', e => { const a = e.target.closest('a[data-i]'); if (a) openChat(+a.dataset.i); });
+}
+
+// the love jar
+{ const J = S.loveJar.filter(i => !SPICY.test(R[i][2])); let last = -1, n = 0;
+  $('#jar-hearts').innerHTML = Array.from({ length: 18 }, (_, j) => `<i style="--x:${(j * 37) % 80 + 6}%;--y:${(j * 53) % 60 + 30}%;--d:${j * .4}s">${['❤️', '💌', '🩷', '💙', '🐞'][j % 5]}</i>`).join('');
+  $('#jar-sub').textContent = `${fnum(J.length)} sweet notes, picked out of ${fnum(N)} messages.`;
+  const pull = () => { let i; do i = pick(J); while (i === last && J.length > 1); last = i; n++;
+    const jar = $('#jar'); jar.classList.remove('shake'); void jar.offsetWidth; jar.classList.add('shake');
+    $('#jar-note').innerHTML = `<div class="note-in" style="--t:${(n % 2 ? -1 : 1) * (1 + Math.random() * 1.5)}deg"><span class="from" style="color:${COL[R[i][1]]}">${NAMES[R[i][1]]} → ${NAMES[1 - R[i][1]]}</span>
+      <p class="hand big">“${esc(R[i][2])}”</p><span class="when">${fdate(T[i])} · ${ftime(T[i])}</span><div class="row"><button class="btn" data-x="again">Another one 💌</button><button class="btn ghost" data-x="open">Read it in the chat →</button></div></div>`;
+    $('#jar-note').dataset.i = i; };
+  $('#jar').onclick = pull;
+  $('#jar-note').addEventListener('click', e => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'again') pull(); else openChat(+$('#jar-note').dataset.i); }); }
+
+// Malayalam per month
+{ const P = S.malayalamPct; gbars($('#mlchart'), P.map(r => monShort(r[0])), [P.map(r => r[1])], v => v + '%', (i, k, v) => `${monLong(P[i][0])}: ${v}% of messages have Malayalam in them`);
+  const pk = P.slice().sort((a, b) => b[1] - a[1])[0];
+  $('#ml-note').textContent = `Malayalam words that sneak in between the English. ${fnum(S.malayalamTotal)} messages have some. ${monLong(pk[0])} was the most Malayalam month (${pk[1]}%), the month of “appi kochee”.`; }
+
+// cast of characters
+{ const C = S.cast, pos = C.map(() => 0);
+  $('#cast').innerHTML = C.map(([e, nm, blurb, v, first], j) => `<div class="castc" data-j="${j}" style="--t:${[-2, 1.5, -1][j % 3]}deg"><div class="pic">${e}</div><b>${esc(nm)}</b><span class="cnt">mentioned ${fnum(sum(v))}×</span><p>${esc(blurb)}</p>
+    <div class="who"><span style="color:var(--m)">Manu ${v[0]}</span><span style="color:var(--g)">Gayathri ${v[1]}</span></div>
+    <div class="acts"><a data-a="first">first sighting · ${fdate(T[first], { day: 'numeric', month: 'short' })} →</a><a data-a="next">another 🎲</a></div></div>`).join('');
+  $('#cast').addEventListener('click', e => { const a = e.target.closest('a[data-a]'); if (!a) return; const j = +a.closest('.castc').dataset.j;
+    if (a.dataset.a === 'first') return openChat(C[j][4]); const ex = C[j][5]; openChat(ex[pos[j]++ % ex.length]); }); }
+
+// sorry storms
+{ const St = S.storms, p = Math.round(100 * St.who[0] / sum(St.who));
+  $('#storms').innerHTML = `<div class="stormrow">
+    <div class="stat"><b>${fnum(St.count)}</b><span>sorry storms</span><i>roughly one every ${Math.round(S.activeDays / St.count * 24)} hours</i></div>
+    <div class="stat"><b>${St.medianMins}m</b><span>to make up</span><i>median, from the first sorry to the next “love u”</i></div>
+    <div class="stat link" data-i="${St.biggest[1]}"><b>${St.biggest[0]}</b><span>sorries in the biggest one</span><i>${fdate(T[St.biggest[1]], { day: 'numeric', month: 'long' })}, tap to read</i></div>
+    <div class="stat"><b>${p}%</b><span>of storm sorries are Manu’s</span><i>${fnum(St.who[0])} vs ${fnum(St.who[1])}. Professional apologiser.</i></div></div>
+    <p class="note">Every storm passed. ${fnum(St.fixed)} of them ended with a “love u” within 12 hours, and the rest just quietly turned back into “fuck u”.</p>`;
+  $('#storms').addEventListener('click', e => { const s = e.target.closest('[data-i]'); if (s) openChat(+s.dataset.i); }); }
+
 // ================= WRAPPED =================
 { const W = $('#wrapped');
   const topE = k => S.emoji[k][0][0], topW = k => S.topWords[k][0][0];
@@ -551,14 +652,20 @@ const say = (s, min = 5, max = 22) => { const b = trainBot(s); if (!REAL) REAL =
     ['📅', fdate(iso2t(S.busiest[0]), { day: 'numeric', month: 'long' }), `<p>was the loudest day ever: <b>${fnum(S.busiest[1])}</b> messages.</p>`],
     ['🤬', fnum(fu) + '×', `<p>“fuck u”. Roughly ${Math.round(fu / S.activeDays)} a day. The national anthem of this chat.</p>`],
     ['🏅', topE(0) === topE(1) ? topE(0) : `${topE(0)}  ${topE(1)}`, topE(0) === topE(1) ? `<p>is the top emoji for <b>both</b> of you. ${fnum(S.emoji[0][0][1] + S.emoji[1][0][1])} of them. Somebody is always crying.</p>` : `<p>Top emojis. Manu’s is ${topE(0)}, Gayathri’s is ${topE(1)}.</p>`],
-    ['🔤', `“${esc(topW(0))}” · “${esc(topW(1))}”`, `<p>Favourite words (the real ones, not the filler). Manu, then Gayathri.</p>`],
+    topW(0) === topW(1)
+      ? ['🔤', `“${esc(topW(0))}”`, `<p>is the favourite real word for <b>both</b> of you. Runners-up: Manu’s “${esc(S.topWords[0][1][0])}”, Gayathri’s “${esc(S.topWords[1][1][0])}”.</p>`]
+      : ['🔤', `“${esc(topW(0))}” · “${esc(topW(1))}”`, `<p>Favourite words (the real ones, not the filler). Manu, then Gayathri.</p>`],
     ['📞', fdur(lc[0]), `<p>The longest call, on ${fdate(T[lc[1]], { day: 'numeric', month: 'long' })}. ${S.calls.hours} hours on the phone in total.</p>`],
     ['🎨', `${th.length} theme changes`, `<p>The theme wars. Cats 😺 won ${th.filter(t => t[2].startsWith('Cats')).length} times. Nobody won the war.</p>`],
     ...(nk.length ? [['🏷️', `${nk.length} nicknames`, `<p>handed out in a single day. It ended with <b>${esc(nk[nk.length - 1][3])}</b>.</p>`]] : []),
     ['🌚', `${gnW[0]} messages`, `<p>sent by ${NAMES[gnW[2]]} <i>after</i> saying goodnight. ${sum(S.gnLies.lies)} goodnights were lies.</p>`],
     ['🤣', `${S.laughs.longest[0]} letters`, `<p>The longest laugh ever typed, by ${NAMES[S.laughs.longest[2]]}. ${fnum(sum(S.laughs.total))} laughs in total.</p>`],
     ['💗', fdate(iso2t(sweetM[0] + '-15'), { month: 'long' }), `<p>was the sweetest month. Most love-u’s, miss-u’s and ❤️s per message.</p>`],
-    ['🐞', `${Math.floor((Date.now() / 1000 - ASK_T) / 86400)} days`, `<p>since “will u be my bf????”.</p><p class="big2">To be continued…</p>`],
+    ['🐒', fnum(S.mofoEvo.mofolofo.reduce((x, r) => x + r[1] + r[2], 0)) + '×', `<p>“mofolofo”. Mofo evolved in late September and never looked back.</p>`],
+    ['⏱️', S.loveBack.median[1] + ' seconds', `<p>is how long it takes Gayathri to say “love u” back. Manu: ${S.loveBack.median[0]} seconds. Nobody is playing hard to get.</p>`],
+    ['⛈️', `${S.storms.count} sorry storms`, `<p>Survived every single one. Median time to make up: <b>${S.storms.medianMins} minutes</b>.</p>`],
+    ['🫙', `${fnum(S.loveJar.length)} sweet notes`, `<p>are waiting in the love jar on this page. Go pull one out.</p>`],
+    ['🐞', `${Math.floor((Date.now() / 1000 - ASK_T) / 86400)} days`, `<p>since “will u be my bf????”.</p><p class="big2">To be continued, mofolofo…</p>`],
   ];
   let k = 0, timer = 0;
   const show = n => { k = Math.max(0, Math.min(SL.length - 1, n)); const [e, b, p] = SL[k];

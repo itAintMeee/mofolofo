@@ -3,33 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#120c1c">
+<meta name="theme-color" content="#fff4e3">
 <title>Manu & Gayathri</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400;1,9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <nav class="top">
-  <a href="#home" class="brand">M <span>&amp;</span> G</a>
+  <a href="#home" class="brand">M<span>&amp;</span>G</a>
   <div class="links" id="navlinks">
-    <a href="#numbers">Numbers</a><a href="#story">Story</a><a href="#rhythm">Rhythm</a><a href="#words">Words</a><a href="#texting">Texting</a><a href="#calls">Calls</a><a href="#jokes">Inside jokes</a><a href="#play">Play</a><a href="#fun">Fun facts</a>
+    <a href="#numbers">Numbers</a><a href="#story">Story</a><a href="#love">Love</a><a href="#rhythm">Rhythm</a><a href="#words">Words</a><a href="#texting">Texting</a><a href="#calls">Calls</a><a href="#jokes">Inside jokes</a><a href="#play">Play</a><a href="#fun">Fun facts</a>
   </div>
   <a href="#chat" class="pill">The chat</a>
 </nav>
 
 <header id="home" class="hero">
   <div class="bugs" aria-hidden="true"></div>
-  <p class="eyebrow">an archive of</p>
-  <h1>Manu <em>&amp;</em> Gayathri</h1>
+  <p class="eyebrow">the official archive of</p>
+  <h1><span class="nm m">Manu</span> <em>&amp;</em> <span class="nm g">Gayathri</span></h1>
+  <p class="aka">a.k.a. <b>mofo</b> &amp; <b>mofolofo</b> 🐞</p>
   <p class="lede"><b id="h-total">0</b> messages. <b id="h-days">0</b> days. One very long, very loving “fuck u”.</p>
+  <div class="together" aria-live="off">
+    <span class="lab">together for</span>
+    <div class="clock" id="clock"></div>
+    <span class="lab small" id="next-anniv"></span>
+  </div>
   <div class="hero-stats">
     <div><span id="h-since"></span><small>first “Yoooo”</small></div>
-    <div><span id="h-together">0</span><small>days official</small></div>
     <div><span id="h-perday">0</span><small>messages a day</small></div>
+    <div><span id="h-love">0</span><small>“love u”s</small></div>
   </div>
-  <div class="cta"><button class="btn gold" data-wrapped>▶ Play our Wrapped</button><a href="#story" class="btn">Read our story</a><a href="#chat" class="btn ghost">Open the whole chat →</a></div>
+  <div class="cta"><button class="btn sun" data-wrapped>▶ Play our Wrapped</button><a href="#story" class="btn">Read our story</a><a href="#chat" class="btn ghost">Open the whole chat →</a></div>
 </header>
+<div class="ticker" aria-hidden="true"><div class="track" id="ticker"></div></div>
 
 <main>
 <section id="numbers">
@@ -37,17 +45,40 @@
   <div class="grid stats" id="bigstats"></div>
   <h3>Head to head</h3>
   <div class="legend"><span class="dot m"></span>Manu <span class="dot g"></span>Gayathri</div>
-  <div id="h2h" class="h2h"></div>
+  <div id="h2h" class="h2h card"></div>
 </section>
 
 <section id="story">
-  <h2>Our story <small>the milestones, pulled from the chat itself</small></h2>
+  <h2>Our story <small>nine months, nine chapters</small></h2>
+  <div id="chapters" class="chapters"></div>
+  <h3>The milestones <small>pulled straight from the chat, tap any to read it</small></h3>
   <div id="timeline" class="timeline"></div>
+  <h3>Before vs after <small>Sep 4, 2026: “will u be my bf????”</small></h3>
+  <div id="beforeafter" class="grid ba"></div>
 </section>
 
-<section id="ba">
-  <h2>Before vs after <small>Sep 4, 2026 — “will u be my bf????”</small></h2>
-  <div id="beforeafter" class="grid ba"></div>
+<section id="love">
+  <h2>The love stats <small>the soft side, measured anyway</small></h2>
+  <div id="lovestats" class="grid stats"></div>
+  <div class="two">
+    <div class="card"><h4>“love u” per month</h4><div id="lovechart" class="chart"></div><p class="note" id="love-note"></p></div>
+    <div class="card"><h4>Mofo → mofolofo 🐒</h4><div id="mofochart" class="chart"></div><p class="note" id="mofo-note"></p></div>
+  </div>
+  <div class="card jarcard">
+    <div class="jarside">
+      <button class="jar" id="jar" aria-label="Pull a note from the love jar"><span class="lid"></span><span class="glass"><span id="jar-hearts"></span></span></button>
+      <p class="hand">tap the jar</p>
+    </div>
+    <div class="jarmain">
+      <h4>The love jar 🫙</h4>
+      <p class="note" style="margin:0 0 12px" id="jar-sub"></p>
+      <div id="jar-note" class="paper"><p class="hand big">Every sweet thing you’ve said to each other is in here. Pull one out.</p></div>
+    </div>
+  </div>
+  <div class="two">
+    <div class="card"><h4>The soft stuff 💕</h4><div id="affection" class="mini"></div></div>
+    <div class="card"><h4>What we call each other</h4><div id="nicknames" class="mini"></div></div>
+  </div>
 </section>
 
 <section id="rhythm">
@@ -76,11 +107,7 @@
   </div>
   <div class="two">
     <div class="card"><h4>Emoji leaderboard</h4><div id="emoji" class="emoji"></div></div>
-    <div class="card"><h4>Manglish corner 🌴</h4><div id="manglish"></div><p class="note">Malayalam words that sneak in between the English.</p></div>
-  </div>
-  <div class="two">
-    <div class="card"><h4>The soft stuff 💕</h4><div id="affection" class="mini"></div></div>
-    <div class="card"><h4>What we call each other</h4><div id="nicknames" class="mini"></div></div>
+    <div class="card"><h4>Manglish corner 🌴</h4><div id="manglish"></div><div id="mlchart" class="chart"></div><p class="note" id="ml-note">Malayalam words that sneak in between the English.</p></div>
   </div>
   <div class="card"><h4>What we talk about</h4><div id="topics" class="topics"></div><p class="note">Messages that mention each topic, counted with a pile of keywords. Not perfect, but very telling.</p></div>
 </section>
@@ -107,11 +134,14 @@
 <section id="jokes">
   <h2>Inside jokes <small>the bits nobody else would get, counted anyway</small></h2>
   <div id="jokegrid" class="grid jokes"></div>
+  <h3>The cast <small>the imaginary people who live in this chat</small></h3>
+  <div id="cast" class="grid cast"></div>
   <div class="card"><h4>“U da real ___” <span class="sub">every way you’ve been crowned the real one</span></h4><div id="udareal" class="uda"></div></div>
   <div class="two">
     <div class="card"><h4>The theme wars 🎨</h4><div id="themes"></div></div>
     <div class="card"><h4>The great nickname war 🏷️</h4><div id="nicks" class="nicks"></div></div>
   </div>
+  <div class="card"><h4>Sorry storms ⛈️ <span class="sub">4+ apologies inside half an hour</span></h4><div id="storms"></div></div>
   <div class="card"><h4>Mood ring 💗 vs 🧂</h4><div id="mood" class="mood"></div><p class="note" id="mood-note"></p></div>
   <div class="two">
     <div class="card"><h4>Sweetest days 🍯</h4><div id="sweetdays" class="list"></div><p class="note">Most love-u’s, miss-u’s, cute’s and ❤️s per message (busy days only).</p></div>
@@ -128,7 +158,7 @@
   </div>
   <div class="card wrapcard">
     <div><h4>Our Wrapped 🎁</h4><p class="note" style="margin:0">The whole chat as a story, one slide at a time.</p></div>
-    <button class="btn gold" data-wrapped>▶ Play it</button>
+    <button class="btn sun" data-wrapped>▶ Play it</button>
   </div>
   <div class="two">
     <div class="card quiz"><h4>Guess the month 📅</h4><div id="gm"></div></div>
@@ -142,7 +172,7 @@
   <div class="card">
     <h4>Text like… 🦜</h4>
     <p class="note" style="margin:0 0 12px">Brand new messages, generated from the way each of you actually texts.</p>
-    <div class="row" style="margin-top:0"><button class="btn" id="tl-m" style="background:var(--m)">Make Manu say something</button><button class="btn" id="tl-g">Make Gayathri say something</button><button class="btn ghost" id="tl-c">Make them argue</button></div>
+    <div class="row" style="margin-top:0"><button class="btn m" id="tl-m">Make Manu say something</button><button class="btn" id="tl-g">Make Gayathri say something</button><button class="btn ghost" id="tl-c">Make them argue</button></div>
     <div id="tl-out" class="tlout"></div>
   </div>
   <div class="card">
@@ -193,7 +223,7 @@
 </section>
 </main>
 <div id="wrapped" class="wrapped" hidden><div class="bars"></div><button class="x" aria-label="Close">✕</button><div class="slide"></div><div class="hint">tap → next · ← back</div></div>
-<footer>made with way too many “mofo”s · <span id="foot"></span></footer>
+<footer>made with way too many “mofolofo”s · <span id="foot"></span></footer>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

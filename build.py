@@ -1,11 +1,11 @@
-"""Builds site/data.js from the Instagram export (message_*.json in the parent folder).
-Run:  python site/build.py
+"""Builds data.js from the Instagram export (data/message_*.json, kept out of git).
+Run:  python build.py
 """
 import json, glob, collections, datetime, re, os, difflib, statistics, sys
 sys.stdout.reconfigure(encoding="utf-8")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.dirname(HERE)
+SRC = os.path.join(HERE, 'data')
 ME, HER = 'mannnu__980', 'Gayathri'
 NAMES = ['Manu', 'Gayathri']           # index 0 = Manu, 1 = Gayathri
 SID = {ME: 0, HER: 1}
@@ -20,12 +20,14 @@ for f in glob.glob(os.path.join(SRC, 'message_*.json')):
 raw.sort(key=lambda m: m['timestamp_ms'])
 
 # ---------- normalise ----------
+PHONE = re.compile(r'(?<![\d.])(?:\+?91[\s-]?)?[6-9]\d{9}(?![\d.])')
 SYS_ATTACH = {'You sent an attachment.', 'Gayathri sent an attachment.'}
 msgs = []
 for m in raw:
     s = SID.get(m['sender_name'], 0)
     t = m['timestamp_ms'] / 1000
     c = fx(m.get('content', ''))
+    c = PHONE.sub(lambda mm: '•' * len(mm.group(0)), c)   # never publish phone numbers
     o = {'t': t, 's': s, 'c': c, 'k': 0}
     edited = False
     if c.endswith(' (edited)'):
@@ -46,7 +48,7 @@ for m in raw:
         o['k'] = 1
         o['x'] = [sh.get('link', ''), fx(sh.get('share_text', ''))[:220], fx(sh.get('original_content_owner') or '')]
         if c in SYS_ATTACH: o['c'] = ''
-    elif any(key in m for key in ('photos', 'audio_files', 'videos', 'gifs')) or c.startswith('Sent a doodle'):
+    elif any(key in m for key in ('photos', 'audio_files', 'videos', 'gifs', 'files', 'sticker')) or c.startswith('Sent a doodle'):
         continue   # photos, voice notes, videos, gifs and doodles are left out of the site entirely
     elif c.startswith('You changed the theme') or c.startswith('Gayathri changed the theme'):
         o['k'] = 8
@@ -63,6 +65,7 @@ dt = lambda o: datetime.datetime.fromtimestamp(o['t'])
 text_msgs = [o for o in msgs if o['k'] == 0 and o['c']]
 
 # ---------- helpers ----------
+SPICY = re.compile(r'\b(dih|dick|cock|porn\w*|sex\w*|seggs|boob\w*|tits?|ass|asss+|horny|nudes?|naked|cum+|pussy|kink\w*|suck\w*|lick\w*|moan\w*|condom|pill|periods?|pee\w*|poop|shi+t my|pedo\w*|incest\w*|hard(er)?|clothes|bra|panties|thighs?|strip\w*|bed|wet|lips? on|69)\b', re.I)
 EMOJI = re.compile('[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F000-\U0001F2FF❤❣♥]')
 WORD = re.compile(r"[a-zA-Z']+")
 def squash(w):
@@ -214,6 +217,11 @@ S['phrases'] = [
     ['dumm / dummahh', count_re(r'\bdu+m+(a+h*|e+r|e+st)?\b')],
     ['vro', count_re(r'\bvro+\b')],
     ['essentially', count_re(r'\bessentially+\b')],
+    ['mofolofo', count_re(r'\bmo+fo+lo+f+o+\b|\bmofolfo+\b')],
+    ['lessgooo', count_re(r'\bless+go+\b')],
+    ['ummaahh 💋', count_re(r'\bu+m+a+h+\b|\bumm+a+h+\b')],
+    ['issoke', count_re(r'\bis+o+k+e*\b')],
+    ['miss u', count_re(r'\bmi+s+\s*(u+|you+|ya+)\b')],
 ]
 S['manglish'] = [
     [w, count_re(p)] for w, p in [
@@ -251,7 +259,7 @@ essays = sorted(range(N), key=lambda i: -len(msgs[i]['c']) if msgs[i]['k'] == 0 
 seen = []
 for i in essays:
     if any(difflib.SequenceMatcher(None, msgs[i]['c'][:200], msgs[j]['c'][:200]).ratio() > 0.7 for j in seen): continue
-    if '\\[' in msgs[i]['c'] or 'The image shows' in msgs[i]['c']: continue  # skip pasted homework
+    if '\\[' in msgs[i]['c'] or 'The image shows' in msgs[i]['c'] or SPICY.search(msgs[i]['c']): continue  # skip pasted homework & private stuff
     seen.append(i)
     if len(seen) == 4: break
 S['essays'] = seen
@@ -415,6 +423,16 @@ JOKES = [
     ('🫡', '“trust”', r'^\s*trust+\s*$|\btrust+ me\b', 'Said right before something that should absolutely not be trusted.'),
     ('🙏', '“istg”', r'\bistg\b', 'I swear to god. Many, many times.'),
     ('🫏', 'donkey', r'\bdonkey', 'A term of endearment, apparently.'),
+    ('🐒', '“mofolofo”', r'\bmo+fo+lo+f+o+\b|\bmofolfo+\b', 'Mofo, upgraded. The pet name that took over the autumn and named this whole website.'),
+    ('🚀', '“lessgooo”', r'\bless+go+\b', 'The official sound of “u ate?” “yes”. Also of literally any good news.'),
+    ('💋', '“ummaahh”', r'\bu+m+a+h+\b|\bumm+a+h+\b', 'A kiss, Malayalam style. Typed instead of sent.'),
+    ('🪙', '“gok gok”', r'\bgok+\b', 'A unit of measurement. “A trillion billion gok gok kisses.” Nobody knows what it means.'),
+    ('🤪', '“i was crazy once”', r'i was crazy once', 'Manu starts it. Gayathri finishes it: “wym was? u still is.”'),
+    ('🔢', '67', r'(?<![\d.])67(?![\d.%])', 'Six seven. Battery at 67. 67 bfs. 2.67%. It was never funny and it was always funny.'),
+    ('🍬', '“diabetic”', r'\bdia?bet(ic|ics)\b', 'What you say when the other one is being way too sweet. Insulin not included.'),
+    ('🌀', '“huss huss”', r'\bhus+\b', 'Manu’s battle cry from late November. Context: unclear. Energy: immaculate.'),
+    ('🤝', '“issoke”', r'\bis+o+k+e*\b', 'It’s okay, compressed. Said after every single apology.'),
+    ('🍽️', '“u ate?”', r'\bu ate\b|\bdid u eat\b|\bu eat(en)?\?', 'The daily wellness check. Correct answer: “yes”. Correct reaction: “lessgoo”.'),
 ]
 S['jokes'] = []
 for e, l, pat, blurb in JOKES:
@@ -515,6 +533,108 @@ S['loveHours'] = lh
 
 # question pairs for the "who would say it" & "finish the phrase" games are built client side
 
+# ================= ROUND 3: the long view =================
+months = list(mon)
+mkey = lambda o: dt(o).strftime('%Y-%m')
+def monthly_re(pat):
+    r = re.compile(pat, re.I); out = collections.OrderedDict((k, [0, 0]) for k in months)
+    for o in text_msgs: out[mkey(o)][o['s']] += len(r.findall(o['c']))
+    return [[k] + v for k, v in out.items()]
+# how "mofo" grew into "mofolofo"
+S['mofoEvo'] = {'mofo': monthly_re(r'\bmo+fo+\b(?!lo)'), 'mofolofo': monthly_re(r'\bmo+fo+lo+f+o+\b|\bmofolfo+\b')}
+S['loveMonthly'] = monthly_re(r'\b(lo+v+e*|lu+b+)\s*(u+|you+|ya+)\b|\bily+\b')
+S['kissMonthly'] = monthly_re(r'\bu+m+a+h+\b|\bumm+a+h+\b|😘|😚|💋|\bkis+(es|y)?\b')
+
+# "love u" -> how fast does "love u too" come back?
+LOVE_ANY = re.compile(r'\b(lo+v+e*|lu+b+)\s*(u+|you+|ya+)\b|\bily+\b', re.I)
+back = [[], []]; unanswered = [0, 0]; last_l = -10**9
+for i, o in enumerate(msgs):
+    if o['k'] or not LOVE_ANY.search(o['c']) or o['t'] - last_l < 120: continue
+    last_l = o['t']; j = i + 1; got = None
+    while j < N and msgs[j]['t'] - o['t'] < 1800:
+        if msgs[j]['s'] != o['s'] and msgs[j]['k'] == 0 and LOVE_ANY.search(msgs[j]['c']): got = msgs[j]['t'] - o['t']; break
+        j += 1
+    if got is None: unanswered[o['s']] += 1
+    else: back[1 - o['s']].append(got)
+S['loveBack'] = {'n': [len(b) for b in back], 'median': [round(statistics.median(b)) if b else 0 for b in back],
+                 'pct': [round(100 * len(back[1 - k]) / max(1, len(back[1 - k]) + unanswered[k])) for k in (0, 1)]}
+
+# sorry storms: 4+ apologies within half an hour, and how long until a "love u" fixes it
+SORRY = re.compile(r'\bs+o+r+y+\w*|\bsry+\b|\bmb\b|\bmy bad\b', re.I)
+storms = []; cur = []
+for i, o in enumerate(msgs):
+    if o['k'] == 0 and SORRY.search(o['c']):
+        if cur and o['t'] - msgs[cur[-1]]['t'] > 1800:
+            if len(cur) >= 4: storms.append(cur)
+            cur = []
+        cur.append(i)
+if len(cur) >= 4: storms.append(cur)
+fix = []
+for st_ in storms:
+    end = st_[-1]; j = end + 1
+    while j < N and msgs[j]['t'] - msgs[end]['t'] < 12 * 3600:
+        if msgs[j]['k'] == 0 and LOVE_ANY.search(msgs[j]['c']): fix.append((msgs[j]['t'] - msgs[st_[0]]['t'], st_[0], len(st_))); break
+        j += 1
+biggest = max(storms, key=len) if storms else [0]
+S['storms'] = {'count': len(storms), 'fixed': len(fix), 'medianMins': round(statistics.median(f[0] for f in fix) / 60) if fix else 0,
+               'biggest': [len(biggest), biggest[0]], 'who': [sum(1 for st_ in storms for i in st_ if msgs[i]['s'] == k) for k in (0, 1)]}
+
+# how much Malayalam sneaks in, month by month
+ML = re.compile(r'\b(enth?a+|endh?a+|ntha+|illa+|nee+|njaa?n|njangal|ende|ninde|ninakk?|enikk?|alle+|venda+|poyi|pooy\w*|poda+|podi+|para+|cheyy\w*|cheyth\w*|aano|ano|ippo+|avide|ivide|kochee?|mole+|mone+|pinne|undo+|und|undaa\w*|sheri|shey+|paavam|patti|kore+|mathi|onnum|aayi|aakki|varum|vannu|pokko|vaa+|ennaa?|ithu|athu|avan|aval|kazhich\w*|kayich\w*|ariyilla|ariyaam|nokk\w*|chodich\w*|parayu\w*|appi\w*|kidakk\w*|urang\w*)\b', re.I)
+mlm = collections.OrderedDict((k, [0, 0]) for k in months)
+for o in text_msgs:
+    v = mlm[mkey(o)]; v[1] += 1
+    if ML.search(o['c']): v[0] += 1
+S['malayalamPct'] = [[k, round(100 * a / max(1, b), 1)] for k, (a, b) in mlm.items()]
+S['malayalamTotal'] = sum(1 for o in text_msgs if ML.search(o['c']))
+
+# the cast of imaginary characters
+S['cast'] = []
+for e, nm, pat, blurb in [
+    ('🧌', 'Larry', r'\blarry\b', 'Steals toes at night. Knows spells. Gayathri loves him, Manu hates him. Possibly also “Larry Trotter”.'),
+    ('💅', 'Stacy', r'\bstacy+\b', 'Whoever is being dramatic, judgmental or nasty that day. Usually Gayathri, according to Manu.'),
+    ('👵', 'Patricia', r'\bpatricia\b', 'Stacy’s rival. Whoever is being stupid that day. Usually Manu, according to Gayathri.'),
+]:
+    h = hits_re(pat)
+    if h: S['cast'].append([e, nm, blurb, [sum(1 for i in h if msgs[i]['s'] == k) for k in (0, 1)], h[0], h[::max(1, len(h) // 8)][:8]])
+
+# check-ins: "u ate?"
+S['ate'] = count_re(r'\bu ate\b|\bdid u eat\b|\bu eat(en)?\?')
+
+# call habits: what time calls start, and the late-night marathons
+ch = [0] * 24
+for o in done: ch[dt(o).hour] += 1
+S['callHours'] = ch
+S['callsAfterMidnight'] = sum(1 for o in done if dt(o).hour < 5)
+
+# the most "everything" day of every month (for the chapters)
+S['monthBest'] = []
+for k in months:
+    days = [(d, v) for d, v in daily.items() if d.strftime('%Y-%m') == k]
+    b = max(days, key=lambda kv: sum(kv[1]))
+    S['monthBest'].append([k, b[0].isoformat(), sum(b[1])])
+
+# the love jar: sweet messages that are safe to pull out at random
+S['spicy'] = SPICY.pattern
+SWEET_LINE = re.compile(r'\blo+v+e*\s*(u+|you+)|\bmi+s+\s*(u+|you+)|\bcu+te+|\bpre+t+y+|\bbeautiful|\bhapp(y|iest)|\bsweet|\bmah (baby|gf|bf|everything)|\bmy (baby|gf|bf|everything)|\bproud of', re.I)
+jar = [i for i, o in enumerate(msgs) if o['k'] == 0 and 28 <= len(o['c']) <= 260 and SWEET_LINE.search(o['c']) and not SPICY.search(o['c']) and '\\[' not in o['c']]
+step = max(1, len(jar) // 500)
+S['loveJar'] = jar[::step][:500]
+
+# ---------- chapters: one per month, written after reading the chat ----------
+CHAPTERS = {
+    '2026-04': ('Yoooo', 'Two strangers and one “Yoooo”. Two days later they send 2,000 messages in a single day. April runs on “cough cough”, “noob” and “legit”.'),
+    '2026-05': ('Getting to know you', 'Exams, labs, lizards, “wdym” and “gtk”. Still just friends. Officially.'),
+    '2026-06': ('The confession', 'The quietest month, until June 18: “So like I still pretty much like you…” followed by “Aight the thinggg iss i like u tooooo”.'),
+    '2026-07': ('Turning it up', 'The messages triple overnight. “mmhm” 141 times, “idiot” 68 times, and a lot of kidnapping threats.'),
+    '2026-08': ('Stacy & Patricia', 'Onam, coconuts and “wotah”. Stacy and Patricia are born, the calls start, and Gayathri says “i wanna meet u irl”.'),
+    '2026-09': ('Official', 'Sep 4: “will u be my bf????”. Sep 12: the first “love u” and the loudest day ever. Suddenly everyone is a “girlfriend” or a “boyfrenn”.'),
+    '2026-10': ('Mofolofo season', 'The peak. 91 hours on calls, a 5h 49m call into the one-month anniversary, “appi” more than 500 times, the nickname war, and mofo evolves into mofolofo.'),
+    '2026-11': ('Busy, still ours', 'Studying takes over and the chat gets quieter, but not colder: the trust talk, the exam results, Manu’s YouTube robot, buffalo facts and “huss huss”.'),
+    '2026-12': ('100 days', 'Deadlines, “u ate?”, “lessgooo” every five minutes, “I like u for uuuu”, and on Dec 13: one hundred days official.'),
+}
+S['chapters'] = [[k] + list(CHAPTERS.get(k, ('To be continued', 'Still being written.'))) for k in months]
+
 # ---------- milestones ----------
 def fk(k, who=None):
     for i, o in enumerate(msgs):
@@ -537,6 +657,16 @@ M = [
     ['❤️', 'First “love u”', idx_at('2026-09-12 22:49:02'), 'Gayathri says it first. Then: “L word… too much… too soon?”'],
     ['🥰', '“love u too”', idx_at('2026-09-12 23:17:18'), 'Said back, embarrassed, at 11:17 pm.'],
     ['💯', 'Message #150,000', nth(150000), 'Still going.'],
+    ['🗓️', 'One month official', first_re(r'.', after=datetime.datetime(2026, 10, 4, 5).timestamp()), 'Oct 4. Thirty days of “fuck u” with a boyfriend attached.'],
+    ['🐒', 'Mofo evolves', first_re(r'\bmo+fo+lo+f+o+\b|\bmofolfo+\b'), 'The first “mofolofo”. It would be said ' + str(sum(sum(r[1:]) for r in S['mofoEvo']['mofolofo'])) + ' times.'],
+    ['🚀', 'First “lessgooo”', first_re(r'\bless+go+\b'), 'The hype word of the season arrives.'],
+    ['🗓️', 'Two months official', first_re(r'.', after=datetime.datetime(2026, 11, 4, 5).timestamp()), 'Nov 4. Still annoying each other, professionally.'],
+    ['😳', '“Get a gf they said”', first_re(r'get a gf they said'), '“…NO ONE TOLD ME HOW PRETTY SHE WILL BE”'],
+    ['🫶', 'The trust talk', first_re(r'u r mah every fucking thing', after=datetime.datetime(2026, 11, 14).timestamp()), 'A sad night turns into “i literally can’t go a day without u”.'],
+    ['💯', 'Message #200,000', nth(200000), 'Two hundred thousand. Most couples don’t say that many words in a decade.'],
+    ['🧸', '“I like u for uuuu”', first_re(r'i like u for u', after=datetime.datetime(2026, 12, 2).timestamp()), '“…and ur mood swings and shi all comes with u. And like idm it.”'],
+    ['🗓️', 'Three months official', first_re(r'.', after=datetime.datetime(2026, 12, 4, 5).timestamp()), 'Dec 4. A whole season.'],
+    ['💯', '100 days official', first_re(r'.', after=datetime.datetime(2026, 12, 13, 5).timestamp()), 'Dec 13. Triple digits.'],
     ['☎️', 'Longest call ever', S['calls']['longest'][0][1], f"{S['calls']['longest'][0][0] // 3600}h {S['calls']['longest'][0][0] % 3600 // 60}m on the phone."],
     ['📍', 'Latest in this export', N - 1, 'To be continued…'],
 ]

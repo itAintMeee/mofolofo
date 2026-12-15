@@ -1,0 +1,10 @@
+# raw Instagram export (private, never commit)
+data/
+message_*.json
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# local tooling
+.claude/
